@@ -11,7 +11,9 @@ async function request(path, body) {
   const response = await fetch('/api/bots' + path, {
     method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body)
   })
-  const data = await response.json()
+  const data = await response.json().catch(() => {
+    throw new Error(`La API del panel no respondió con el formato esperado (HTTP ${response.status}). Si Render estaba inactivo, espera un minuto y vuelve a intentar.`)
+  })
   if (!response.ok) {
     if (response.status === 401) showLogin()
     throw new Error(data.error)

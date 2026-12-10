@@ -33,6 +33,6 @@ La configuración y la sesión de cada bot viven en `data/<id>/` o en el directo
 
 ## Conectar Vercel al servidor
 
-Despliega este repositorio con la integración de GitHub de Vercel. La configuración de Vercel sirve la carpeta `public` y dirige `/api/bots` a la función `api/princess.js`.
+Despliega este repositorio con la integración de GitHub de Vercel. La configuración de Vercel sirve la carpeta `public` y reenvía las rutas `/api/bots` directamente al servidor de Render.
 
-El origen HTTPS configurado es `https://pagina-dmiv.onrender.com`. Para usar otro servidor, establece `PRINCESS_API_ORIGIN` en Vercel y vuelve a desplegar. El servidor necesita acceso a WhatsApp y un volumen persistente para `DATA_DIR`. Configura `PANEL_TOKEN` únicamente en ese servidor. Su valor es la clave que introduces al iniciar sesión en el panel.
+El origen HTTPS configurado es `https://pagina-dmiv.onrender.com`. Para usar otro servidor, cambia los destinos de las rutas en `vercel.json` y vuelve a desplegar. El servidor necesita acceso a WhatsApp y un volumen persistente para `DATA_DIR`. Configura `PANEL_TOKEN` únicamente en ese servidor. Su valor es la clave que introduces al iniciar sesión en el panel.

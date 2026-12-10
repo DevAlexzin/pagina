@@ -3,13 +3,12 @@
   "outputDirectory": "public",
   "rewrites": [
     {
-      "source": "/api/bots/:path*",
-      "destination": "/api/princess?path=:path*"
+      "source": "/api/bots",
+      "destination": "https://pagina-dmiv.onrender.com/api/bots"
+    },
+    {
+      "source": "/api/bots/:path+",
+      "destination": "https://pagina-dmiv.onrender.com/api/bots/:path"
     }
-  ],
-  "functions": {
-    "api/princess.js": {
-      "maxDuration": 60
-    }
-  }
+  ]
 }
