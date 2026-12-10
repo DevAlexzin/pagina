@@ -8,6 +8,7 @@ let photo = ''
 let refreshTimer
 let selection = 0
 let listStamp = ''
+let currentAccount = null
 const states = {
   offline: 'Desconectado', connecting: 'Conectando', code: 'Esperando vínculo',
   connected: 'Conectado', expired: 'Vencido'
@@ -15,7 +16,7 @@ const states = {
 const expirationFormat = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
 
 async function request(path, body) {
-  const headers = { Authorization: 'Bearer ' + token }
+  const headers = token ? { Authorization: 'Bearer ' + token } : {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const response = await fetch(apiOrigin + '/api/bots' + path, {
     method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body),
@@ -27,7 +28,10 @@ async function request(path, body) {
     throw new Error(`La API del panel no respondió con el formato esperado (HTTP ${response.status}). Si Render estaba inactivo, espera un minuto y vuelve a intentar.`)
   })
   if (!response.ok) {
-    if (response.status === 401) showLogin()
+    if (response.status === 401) {
+      showLogin()
+      status('login-status', data.error, true)
+    }
     throw new Error(data.error)
   }
   return data
@@ -47,6 +51,13 @@ function showLogin() {
   $('dashboard').hidden = true
   $('navigation').hidden = true
   $('access').hidden = false
+  $('users-card').hidden = true
+  $('users-card').open = false
+  $('user-form').reset()
+  $('user-list').replaceChildren()
+  $('account-summary').hidden = true
+  profile = null
+  currentAccount = null
 }
 
 function preview() {
@@ -125,6 +136,7 @@ function showProfile(next) {
 
 async function refreshList() {
   const bots = await request('')
+  if (currentAccount) renderAccountSummary(bots.length)
   const stamp = JSON.stringify([profile?.id, bots.map(({ id, name, state }) => [id, name, state])])
   if (stamp === listStamp) return bots
   listStamp = stamp
@@ -156,8 +168,18 @@ async function refreshList() {
   return bots
 }
 
+function renderAccountSummary(botCount) {
+  const { username, expiresAt, botLimit } = currentAccount
+  $('account-summary').textContent =
+    `${username} · Acceso hasta ${expirationFormat.format(expiresAt)} · ${botCount}/${botLimit} bots`
+}
+
 async function openPanel() {
+  const { admin, account } = await request('/account')
+  currentAccount = account
   const bots = await refreshList()
+  $('users-card').hidden = !admin
+  $('account-summary').hidden = !account
   if (bots.length) {
     showProfile(await request('/' + bots[0].id))
     $('bots').firstChild.setAttribute('aria-current', 'true')
@@ -171,25 +193,90 @@ $('login').addEventListener('submit', async event => {
   event.preventDefault()
   const button = $('login-submit')
   if (button.disabled) return
-  const key = $('token').value.trim()
-  token = key
+  const username = $('username').value.trim()
+  const password = $('token').value
+  token = username ? '' : password.trim()
   button.disabled = true
   button.textContent = 'Conectando…'
   $('render-access').hidden = true
   status('login-status', 'Esperando al servidor. Si estaba inactivo, puede tardar alrededor de un minuto.')
   try {
+    if (username) token = (await request('/login', { username, password })).token
     await openPanel()
-    sessionStorage.setItem('princess-panel-key', key)
+    sessionStorage.setItem('princess-panel-key', token)
     $('login').reset()
     status('login-status')
   } catch (error) {
     status('login-status', error.message, true)
-    $('render-access').hidden = !apiOrigin || !token
+    $('render-access').hidden = !apiOrigin || !/servidor|HTTP/.test(error.message)
   } finally {
     button.disabled = false
     button.textContent = 'Entrar'
   }
 })
+function renderUserAction() {
+  const action = $('user-action').value
+  const withPassword = action === 'create' || action === 'password'
+  const withPlan = action === 'create' || action === 'renew'
+  $('user-password-field').hidden = !withPassword
+  $('user-password').required = withPassword
+  $('user-password').disabled = !withPassword
+  $('user-plan').hidden = !withPlan
+  $('user-days').required = withPlan
+  $('user-limit').required = withPlan
+  $('user-days').disabled = !withPlan
+  $('user-limit').disabled = !withPlan
+}
+
+async function refreshUsers() {
+  const users = await request('/users')
+  $('user-list').replaceChildren()
+  for (const user of users) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'secondary'
+    const name = document.createElement('strong')
+    name.textContent = user.username
+    const info = document.createElement('small')
+    const state = user.suspended ? 'Suspendido' : user.expiresAt <= Date.now() ? 'Vencido' : 'Activo'
+    info.textContent = `${state} · ${user.botLimit} bots · ${expirationFormat.format(user.expiresAt)}`
+    button.append(name, info)
+    button.addEventListener('click', () => {
+      $('user-action').value = user.suspended ? 'resume' : 'renew'
+      $('user-name').value = user.username
+      $('user-limit').value = user.botLimit
+      renderUserAction()
+      $('user-action').focus()
+    })
+    $('user-list').append(button)
+  }
+}
+
+$('users-card').addEventListener('toggle', () => {
+  if ($('users-card').open) refreshUsers().catch(error => status('user-status', error.message, true))
+})
+$('user-action').addEventListener('change', renderUserAction)
+renderUserAction()
+$('user-form').addEventListener('submit', async event => {
+  event.preventDefault()
+  const action = $('user-action').value
+  const body = { action, username: $('user-name').value }
+  if (action === 'create' || action === 'password') body.password = $('user-password').value
+  if (action === 'create' || action === 'renew') {
+    body.days = Number($('user-days').value)
+    body.botLimit = Number($('user-limit').value)
+  }
+  $('user-submit').disabled = true
+  try {
+    await request('/users', body)
+    $('user-password').value = ''
+    status('user-status', 'Usuario actualizado.')
+    await refreshUsers()
+  } catch (error) {
+    status('user-status', error.message, true)
+  } finally { $('user-submit').disabled = false }
+})
+
 $('logout').addEventListener('click', showLogin)
 $('new-bot').addEventListener('click', () => {
   ++selection

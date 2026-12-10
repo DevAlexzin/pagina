@@ -93,3 +93,12 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
 .checkbox-row input { width: auto; margin: 0; accent-color: var(--green); }
 
 .render-access { display: inline-block; margin-top: .75rem; color: var(--green); font-size: .86rem; }
+
+.users-card { margin-bottom: 1.15rem; }
+.users-card summary { font-weight: 700; cursor: pointer; }
+.account-summary { margin: -.65rem 0 1.2rem; }
+.user-list { display: grid; gap: .4rem; margin-top: .8rem; }
+.user-list button { text-align: left; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .35rem 1rem; }
+.user-list small { color: var(--muted); }
+.user-form select { font: inherit; width: 100%; margin-top: .38rem; padding: .65rem; border-radius: .55rem; border: 1px solid #c4d3ca; background: #fbfdfc; color: var(--ink); }
+.user-plan { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }

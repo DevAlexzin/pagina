@@ -46,3 +46,11 @@ En **Mis bots** aparecen primero los conectados. Selecciona un bot para editarlo
 ## Render
 
 Usa Node.js 22, `npm run build:render` como **Build Command** y `npm start` como **Start Command**. La compilación instala y comprueba Princess2 y Baileys en `.princess2`, que es la ruta predeterminada del servicio en Render. Si ya definiste `PRINCESS_DIR`, debe apuntar a `.princess2`. Configura `PANEL_TOKEN` en **Environment**.
+
+## Accesos para clientes
+
+Entra como administrador con `PANEL_TOKEN`, dejando vacío el campo **Usuario**. En **Usuarios y planes** puedes crear cuentas con contraseña, días de acceso y un límite de bots, renovar sus días, cambiar la contraseña o suspender y reactivar el acceso. Las renovaciones suman días al tiempo restante o, si ya venció, cuentan desde el momento de la renovación. La reactivación de una cuenta suspendida conserva su fecha de vencimiento.
+
+Los clientes entran por la misma página con su usuario y contraseña. Solo pueden gestionar los bots que crearon. Los perfiles que ya existían son del administrador. Cuando vence o se suspende un acceso, sus bots se detienen y los perfiles quedan guardados. Después de renovar o reactivar, el cliente puede iniciar sus bots de nuevo con su sesión guardada. El tiempo de conexión por bot sigue siendo independiente del acceso al panel.
+
+Para vender cuentas, usa un servicio que se mantenga activo y monta un disco persistente para `DATA_DIR`. Ahí se guardan las cuentas, los vencimientos y las sesiones de WhatsApp. En Render Free, los procesos pueden dormirse y los datos locales pueden perderse al reiniciar o desplegar.

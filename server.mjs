@@ -4,6 +4,7 @@ import { fork } from 'node:child_process'
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { openAccounts } from './accounts.mjs'
 import { prepareRuntime } from './runtime.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
@@ -28,6 +29,8 @@ await mkdir(data, { recursive: true, mode: 0o700 })
 function fault(status, message) {
   return Object.assign(new Error(message), { status })
 }
+
+const accounts = await openAccounts(data, secret, fault)
 
 function phone(value) {
   const parsed = String(value || '').trim().replace(/^[+]|[ ()-]/g, '')
@@ -143,6 +146,7 @@ async function start(bot) {
     throw fault(503, 'Render no encontró Princess2 o sus dependencias. Revisa el comando de compilación y la variable PRINCESS_DIR.')
   }
   await prepareRuntime(source, runtime, profile)
+  if (!accounts.canRun(profile.account)) throw fault(403, 'La cuenta del cliente ya no está activa.')
   const worker = fork(join(runtime, 'starlights.js'), [], {
     cwd: runtime,
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
@@ -222,8 +226,8 @@ async function start(bot) {
   worker.once('error', reset)
 }
 
-function getChannelId(url) {
-  const active = [...bots.values()].find(bot => bot.state === 'connected' && bot.worker?.connected)
+function getChannelId(url, canAccess) {
+  const active = [...bots.values()].find(bot => canAccess(bot) && bot.state === 'connected' && bot.worker?.connected)
   if (!active) throw fault(409, 'Vincula un bot antes de consultar el ID del canal.')
   const invite = channelPattern.exec(url)?.[1]
   return new Promise((resolve, reject) => {
@@ -262,17 +266,41 @@ async function readBody(req) {
 }
 
 async function api(req, res, path) {
-  if (!timingSafeEqual(digest(req.headers.authorization || ''), secret)) throw fault(401, 'Clave de acceso incorrecta.')
-  if (req.method === 'GET' && path === '/api/bots') return json(res, 200, [...bots.values()].map(bot => view(bot, false)))
+  if (req.method === 'POST' && path === '/api/bots/login') {
+    return json(res, 200, { token: await accounts.login(await readBody(req)) })
+  }
+  const authorization = req.headers.authorization || ''
+  const admin = timingSafeEqual(digest(authorization), secret)
+  const account = admin ? null : accounts.authenticate(authorization.startsWith('Bearer ') ? authorization.slice(7) : '')
+  if (!admin && !account) throw fault(401, 'Credenciales de acceso incorrectas.')
+  const canAccess = bot => admin || bot.profile.account === account.username
+  if (req.method === 'GET' && path === '/api/bots/account') return json(res, 200, { admin, account })
+  if (path === '/api/bots/users') {
+    if (!admin) throw fault(403, 'Solo el administrador puede gestionar usuarios.')
+    if (req.method === 'GET') return json(res, 200, accounts.list())
+    if (req.method === 'POST') {
+      const body = await readBody(req)
+      const user = await accounts.update(body.username, body)
+      enforceAccountAccess()
+      return json(res, 200, user)
+    }
+  }
+  if (req.method === 'GET' && path === '/api/bots') return json(res, 200, [...bots.values()].filter(canAccess).map(bot => view(bot, false)))
   const match = /^\/api\/bots\/([a-f0-9-]{36})(?:\/(pair|channel|stop|delete))?$/.exec(path)
   const bot = match && bots.get(match[1])
+  if (bot && !canAccess(bot)) throw fault(404, 'Bot no encontrado.')
   if (req.method === 'GET' && bot && !match[2]) return json(res, 200, view(bot))
   if (req.method !== 'POST' || (!bot && path !== '/api/bots')) throw fault(404, 'Ruta no encontrada.')
   const body = await readBody(req)
   const id = bot?.profile.id ?? randomUUID()
-  if (operations.has(id)) throw fault(409, 'Hay otra operación en curso para este bot.')
-  operations.add(id)
+  const lock = !bot && account ? 'new:' + account.username : id
+  if (operations.has(lock)) throw fault(409, 'Hay otra operación en curso.')
+  operations.add(lock)
   try {
+    if (account && !accounts.canRun(account.username)) throw fault(403, 'Tu acceso ya no está activo.')
+    if (!bot && account && [...bots.values()].filter(canAccess).length >= account.botLimit) {
+      throw fault(409, 'Alcanzaste el límite de bots de tu cuenta.')
+    }
     if (bot && bots.get(id) !== bot) throw fault(404, 'El bot ya no existe.')
     if (bot && match[2] === 'delete') {
       await save(bot, { ...bot.profile, enabled: false })
@@ -308,7 +336,7 @@ async function api(req, res, path) {
     if (bot && match[2] === 'channel') {
       const url = channelUrl(body.channel)
       if (!url || url !== bot.profile.channel) throw fault(400, 'Guarda primero el enlace del canal.')
-      const channelId = await getChannelId(url)
+      const channelId = await getChannelId(url, canAccess)
       await save(bot, { ...bot.profile, channelId })
       if (bot.worker?.connected) bot.worker.send({ type: 'channel-config', id: channelId }, () => {})
       return json(res, 200, view(bot))
@@ -322,6 +350,7 @@ async function api(req, res, path) {
     const previousDuration = bot?.profile.durationMinutes ?? null
     await save(entry, {
       id, name, owner: phone(body.owner), photo: photoData(body.photo), channel,
+      account: bot?.profile.account ?? account?.username ?? null,
       channelId: channel === bot?.profile.channel ? bot.profile.channelId : '',
       phone: bot?.profile.phone || '', enabled: false, durationMinutes, joinClientGroup: bot?.profile.joinClientGroup === true
     })
@@ -332,7 +361,7 @@ async function api(req, res, path) {
     }
     bots.set(id, entry)
     return json(res, bot ? 200 : 201, view(entry))
-  } finally { operations.delete(id) }
+  } finally { operations.delete(lock) }
 }
 
 for (const id of await readdir(data)) {
@@ -342,9 +371,21 @@ for (const id of await readdir(data)) {
     if (profile.id !== id) continue
     const bot = { profile, state: 'offline', code: '', error: '', expiresAt: await readDeadline(id) }
     bots.set(id, bot)
-    if (!expired(bot) && profile.enabled && profile.phone && await hasSession(id)) await start(bot).catch(() => { bot.error = 'No se pudo iniciar la sesión guardada.' })
+    if (accounts.canRun(profile.account) && !expired(bot) && profile.enabled && profile.phone && await hasSession(id)) await start(bot).catch(() => { bot.error = 'No se pudo iniciar la sesión guardada.' })
   } catch { console.warn('No se pudo leer un perfil del panel.') }
 }
+
+function enforceAccountAccess() {
+  for (const bot of bots.values()) {
+    if (bot.worker && !accounts.canRun(bot.profile.account)) {
+      bot.error = 'El acceso del cliente venció o está suspendido.'
+      bot.code = ''
+      bot.worker.kill()
+    }
+  }
+}
+
+setInterval(enforceAccountAccess, 5000).unref()
 
 const assets = {
   '/': ['index.html', 'text/html'],
