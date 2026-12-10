@@ -15,6 +15,20 @@ const states = {
 }
 const expirationFormat = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
 
+const themePreference = window.matchMedia('(prefers-color-scheme: dark)')
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme
+  $('theme').value = theme
+}
+let savedTheme
+try { savedTheme = localStorage.getItem('princess-theme') } catch {}
+applyTheme(['light', 'dark'].includes(savedTheme) ? savedTheme : themePreference.matches ? 'dark' : 'light')
+$('theme').addEventListener('change', () => {
+  const theme = $('theme').value
+  applyTheme(theme)
+  try { localStorage.setItem('princess-theme', theme) } catch {}
+})
+
 async function request(path, body) {
   const headers = token ? { Authorization: 'Bearer ' + token } : {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -55,6 +69,8 @@ function showLogin() {
   $('users-card').open = false
   $('user-form').reset()
   $('user-list').replaceChildren()
+  renderActiveBots([])
+  status('active-status')
   $('account-summary').hidden = true
   profile = null
   currentAccount = null
@@ -134,35 +150,67 @@ function showProfile(next) {
   scheduleRefresh()
 }
 
+async function openBot(id, focusProfile = false) {
+  const version = ++selection
+  try {
+    const next = await request('/' + id)
+    if (version !== selection) return
+    showProfile(next)
+    for (const item of $('bots').children) item.setAttribute('aria-current', String(item.dataset.id === id))
+    status('active-status')
+    if (focusProfile) $('profile-title').focus()
+  } catch (error) {
+    if (version === selection) status(focusProfile ? 'active-status' : 'profile-status', error.message, true)
+  }
+}
+
+function renderActiveBots(bots) {
+  const active = bots.filter(bot => bot.state === 'connected')
+  const list = $('active-bots')
+  list.replaceChildren()
+  list.hidden = active.length === 0
+  $('active-empty').hidden = active.length > 0
+  $('active-count').textContent = String(active.length)
+  for (const bot of active) {
+    const item = document.createElement('li')
+    const detail = document.createElement('div')
+    const name = document.createElement('strong')
+    name.textContent = bot.name
+    const expiration = document.createElement('small')
+    expiration.textContent = bot.expiresAt ? 'Se apaga el ' + expirationFormat.format(bot.expiresAt) : 'Sin límite de tiempo'
+    detail.append(name, expiration)
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'secondary'
+    button.textContent = 'Ver perfil'
+    button.setAttribute('aria-label', 'Ver perfil de ' + bot.name)
+    button.addEventListener('click', () => openBot(bot.id, true))
+    item.append(detail, button)
+    list.append(item)
+  }
+}
+
 async function refreshList() {
   const bots = await request('')
   if (currentAccount) renderAccountSummary(bots.length)
-  const stamp = JSON.stringify([profile?.id, bots.map(({ id, name, state }) => [id, name, state])])
+  const stamp = JSON.stringify([profile?.id, bots.map(({ id, name, state, expiresAt }) => [id, name, state, expiresAt])])
   if (stamp === listStamp) return bots
   listStamp = stamp
+  renderActiveBots(bots)
   $('bots').replaceChildren()
   for (const bot of bots.sort((a, b) => Number(b.state === 'connected') - Number(a.state === 'connected'))) {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'bot'
     button.dataset.state = bot.state
+    button.dataset.id = bot.id
     const name = document.createElement('span')
     name.textContent = bot.name
     const state = document.createElement('small')
     state.textContent = states[bot.state]
     button.append(name, state)
     button.setAttribute('aria-current', String(profile?.id === bot.id))
-    button.addEventListener('click', async () => {
-      const version = ++selection
-      try {
-        const next = await request('/' + bot.id)
-        if (version !== selection) return
-        showProfile(next)
-        for (const item of $('bots').children) item.setAttribute('aria-current', String(item === button))
-      } catch (error) {
-        if (version === selection) status('profile-status', error.message, true)
-      }
-    })
+    button.addEventListener('click', () => openBot(bot.id))
     $('bots').append(button)
   }
   return bots

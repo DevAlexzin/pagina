@@ -102,3 +102,48 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
 .user-list small { color: var(--muted); }
 .user-form select { font: inherit; width: 100%; margin-top: .38rem; padding: .65rem; border-radius: .55rem; border: 1px solid #c4d3ca; background: #fbfdfc; color: var(--ink); }
 .user-plan { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+
+.theme-label { color: #b0c6bb; margin-top: 1.35rem; }
+#theme { width: 100%; margin-top: .4rem; border: 1px solid #4e695b; border-radius: .5rem; padding: .5rem; font: inherit; font-size: .85rem; background: #223630; color: #f6faf7; color-scheme: dark; }
+.active-card { margin-bottom: 1.15rem; }
+.active-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.active-heading h2 { margin: 0; }
+.active-list { list-style: none; margin: .75rem 0 0; padding: 0; }
+.active-list li { display: flex; justify-content: space-between; align-items: center; gap: .65rem; padding: .7rem 0; border-top: 1px solid var(--edge); }
+.active-list li div { min-width: 0; overflow-wrap: anywhere; }
+.active-list small { display: block; margin-top: .22rem; color: var(--muted); }
+.active-list button { flex-shrink: 0; }
+@media (max-width: 640px) {
+  .theme-label { margin-top: .7rem; }
+  #theme { width: auto; min-width: 8rem; }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #edf5ef;
+  --muted: #b0c3b8;
+  --edge: #3a5146;
+  --green: #9cd7b5;
+  --mint: #294638;
+  --surface: #1d2c26;
+}
+[data-theme="dark"] body { background: #111b17; }
+[data-theme="dark"] .sidebar { background: #13221c; }
+[data-theme="dark"] .brand-icon,
+[data-theme="dark"] .connect-icon,
+[data-theme="dark"] .pill[data-state="connected"] { color: #baf3cb; }
+[data-theme="dark"] .primary { background: #2a7652; border-color: #2a7652; }
+[data-theme="dark"] .primary:hover:not(:disabled) { background: #246746; }
+[data-theme="dark"] .secondary { background: #253a30; color: #d4ecdf; border-color: #4b6557; }
+[data-theme="dark"] .secondary:hover:not(:disabled) { background: var(--mint); }
+[data-theme="dark"] input,
+[data-theme="dark"] .duration-fields select,
+[data-theme="dark"] .user-form select { background: #17251f; border-color: #4b6557; }
+[data-theme="dark"] input::placeholder { color: #aabdb2; }
+[data-theme="dark"] .pill { background: #34443c; }
+[data-theme="dark"] .pill[data-state="connecting"],
+[data-theme="dark"] .pill[data-state="code"] { background: #54401d; color: #f6d996; }
+[data-theme="dark"] .pill[data-state="expired"] { background: #562f34; color: #ffbac0; }
+[data-theme="dark"] .status[data-error="true"],
+[data-theme="dark"] .danger { color: #ffb3b6; }
+[data-theme="dark"] .code-panel { background: #20382b; border-color: #4b6557; }

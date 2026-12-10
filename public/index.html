@@ -11,6 +11,11 @@
 <body>
   <aside class="sidebar">
     <a class="brand" href="/"><span class="brand-icon" aria-hidden="true">♛</span><span>Princess <small>Panel de bots</small></span></a>
+    <label class="theme-label" for="theme">Apariencia</label>
+    <select id="theme">
+      <option value="light">Modo claro</option>
+      <option value="dark">Modo oscuro</option>
+    </select>
     <div id="navigation" hidden>
       <div class="side-heading"><h2>Mis bots</h2><button type="button" id="new-bot" aria-label="Nuevo bot" title="Nuevo bot">+</button></div>
       <nav id="bots" aria-label="Bots y estados de conexión"></nav>
@@ -63,9 +68,15 @@
           <p class="status" id="user-status" role="status"></p>
         </form>
       </details>
+      <section class="card active-card" aria-labelledby="active-title">
+        <header class="active-heading"><h2 id="active-title">Bots activos</h2><span class="pill" id="active-count"></span></header>
+        <p class="status" id="active-empty">No hay bots conectados.</p>
+        <ul id="active-bots" class="active-list" hidden></ul>
+        <p class="status" id="active-status" role="status"></p>
+      </section>
       <div class="layout">
         <section class="card profile" aria-labelledby="profile-title">
-          <h2 id="profile-title">Perfil del bot</h2>
+          <h2 id="profile-title" tabindex="-1">Perfil del bot</h2>
           <form id="profile">
             <fieldset id="profile-fields">
               <div class="photo-row">
