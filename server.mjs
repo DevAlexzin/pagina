@@ -1,0 +1,283 @@
+import { createServer } from 'node:http'
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
+import { fork } from 'node:child_process'
+import { mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { prepareRuntime } from './runtime.mjs'
+
+const root = fileURLToPath(new URL('.', import.meta.url))
+const data = resolve(process.env.DATA_DIR || join(root, 'data'))
+const source = resolve(process.env.PRINCESS_DIR || join(root, '../Princess2'))
+const token = process.env.PANEL_TOKEN
+if (!token || token.length < 24) throw new Error('Configura PANEL_TOKEN con al menos 24 caracteres.')
+const digest = value => createHash('sha256').update(value).digest()
+const secret = digest('Bearer ' + token)
+const bots = new Map()
+const lookups = new Map()
+const operations = new Set()
+const pairingTimeout = 150_000
+const phonePattern = /^[1-9]\d{9,14}$/
+const channelPattern = /^https:\/\/(?:www\.)?whatsapp\.com\/channel\/([a-z\d]{16,64})\/?(?:\?[^\s#]*)?$/i
+await mkdir(data, { recursive: true, mode: 0o700 })
+
+function fault(status, message) {
+  return Object.assign(new Error(message), { status })
+}
+
+function phone(value) {
+  const parsed = String(value || '').trim().replace(/^[+]|[ ()-]/g, '')
+  if (!phonePattern.test(parsed)) throw fault(400, 'Escribe un número válido con el código de país.')
+  return parsed
+}
+
+function channelUrl(value) {
+  if (!value) return ''
+  const match = channelPattern.exec(String(value).trim())
+  if (!match) throw fault(400, 'Pega un enlace de canal de WhatsApp válido.')
+  return 'https://whatsapp.com/channel/' + match[1]
+}
+
+function photoData(value) {
+  if (!value) return ''
+  const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value)
+  if (!match) throw fault(400, 'Usa una foto JPG, PNG o WebP.')
+  const image = Buffer.from(match[2], 'base64')
+  if (image.length > 2_000_000) throw fault(413, 'La foto no puede superar 2 MB.')
+  const valid = {
+    jpeg: image.subarray(0, 3).equals(Buffer.from([255, 216, 255])),
+    png: image.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')),
+    webp: image.toString('ascii', 0, 4) === 'RIFF' && image.toString('ascii', 8, 12) === 'WEBP'
+  }
+  if (!valid[match[1]]) throw fault(400, 'El archivo no coincide con el formato de imagen.')
+  return value
+}
+
+async function save(bot, profile) {
+  const directory = join(data, profile.id)
+  await mkdir(directory, { recursive: true, mode: 0o700 })
+  const temp = join(directory, 'profile.tmp')
+  await writeFile(temp, JSON.stringify(profile), { mode: 0o600 })
+  await rename(temp, join(directory, 'profile.json'))
+  bot.profile = profile
+}
+
+async function hasSession(id) {
+  const path = join(data, id, 'runtime/sessions/creds.json')
+  try { return JSON.parse(await readFile(path, 'utf8')).registered === true } catch { return false }
+}
+
+function view(bot, showPhoto = true) {
+  const { photo, enabled, ...profile } = bot.profile
+  return { ...profile, ...(showPhoto ? { photo } : {}), state: bot.state, code: bot.code, error: bot.error }
+}
+
+async function start(bot) {
+  if (bot.worker) throw fault(409, 'El bot ya se está conectando o está conectado.')
+  const profile = bot.profile
+  const runtime = join(data, profile.id, 'runtime')
+  try {
+    await stat(join(source, 'node_modules/@whiskeysockets/baileys'))
+  } catch {
+    throw fault(503, 'Instala las dependencias en el checkout de Princess2 antes de vincular.')
+  }
+  await prepareRuntime(source, runtime, profile)
+  const worker = fork(join(runtime, 'starlights.js'), [], {
+    cwd: runtime,
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    env: {
+      PATH: process.env.PATH, NODE_ENV: 'production',
+      FORCED_COLOR: '0', PAIRING_NUMBER: profile.phone,
+      BOT_HAS_PHOTO: profile.photo ? '1' : '',
+      ...(process.env.NODE_EXTRA_CA_CERTS && { NODE_EXTRA_CA_CERTS: process.env.NODE_EXTRA_CA_CERTS }),
+      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(https?_proxy|no_proxy|node_use_env_proxy)$/i.test(key)))
+    }
+  })
+  bot.worker = worker
+  bot.state = 'connecting'
+  bot.error = ''
+  bot.code = ''
+  const timer = setTimeout(() => {
+    bot.error = 'La vinculación agotó el tiempo de espera. Inténtalo de nuevo.'
+    worker.kill()
+  }, pairingTimeout)
+  worker.on('message', message => {
+    switch (message.type) {
+      case 'code':
+        if (/^[A-Z0-9]{8}$/i.test(message.code)) {
+          bot.code = message.code.replace(/^(.{4})(.{4})$/, '$1-$2')
+          bot.state = 'code'
+        }
+        break
+      case 'connected':
+        clearTimeout(timer)
+        bot.code = ''
+        bot.error = ''
+        bot.state = 'connected'
+        break
+      case 'closed':
+        bot.code = ''
+        bot.state = 'connecting'
+        if (message.loggedOut) {
+          bot.error = 'WhatsApp cerró la sesión. Vuelve a vincular el dispositivo.'
+          worker.kill()
+        }
+        break
+      case 'pairing-error':
+        bot.error = 'WhatsApp no entregó un código. Revisa el número y la conexión del servidor.'
+        worker.kill()
+        break
+      case 'channel-result':
+        lookups.get(message.request)?.(message.id)
+        break
+    }
+  })
+  function reset() {
+    clearTimeout(timer)
+    bot.worker = null
+    bot.code = ''
+    bot.state = 'offline'
+    bot.error ||= 'El proceso de WhatsApp se detuvo.'
+  }
+  worker.once('exit', reset)
+  worker.once('error', reset)
+}
+
+function getChannelId(url) {
+  const active = [...bots.values()].find(bot => bot.state === 'connected' && bot.worker?.connected)
+  if (!active) throw fault(409, 'Vincula un bot antes de consultar el ID del canal.')
+  const invite = channelPattern.exec(url)?.[1]
+  return new Promise((resolve, reject) => {
+    const request = randomUUID()
+    const timer = setTimeout(() => finish(), 12000)
+    function finish(id) {
+      clearTimeout(timer)
+      lookups.delete(request)
+      if (!/^\d+@newsletter$/.test(id ?? '')) reject(fault(502, 'WhatsApp no pudo resolver el ID de ese canal.'))
+      else resolve(id)
+    }
+    lookups.set(request, finish)
+    active.worker.send({ type: 'channel', request, invite }, error => { if (error) finish() })
+  })
+}
+
+function json(res, status, body) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+  res.end(JSON.stringify(body))
+}
+
+async function readBody(req) {
+  if (req.headers['content-type'] !== 'application/json') throw fault(415, 'Se esperaba JSON.')
+  let size = 0
+  const chunks = []
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > 2_750_000) { req.resume(); throw fault(413, 'El contenido supera el tamaño permitido.') }
+    chunks.push(chunk)
+  }
+  try {
+    const value = JSON.parse(Buffer.concat(chunks))
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error()
+    return value
+  } catch { throw fault(400, 'Contenido inválido.') }
+}
+
+async function api(req, res, path) {
+  if (!timingSafeEqual(digest(req.headers.authorization || ''), secret)) throw fault(401, 'Clave de acceso incorrecta.')
+  if (req.method === 'GET' && path === '/api/bots') return json(res, 200, [...bots.values()].map(bot => view(bot, false)))
+  const match = /^\/api\/bots\/([a-f0-9-]{36})(?:\/(pair|channel|stop))?$/.exec(path)
+  const bot = match && bots.get(match[1])
+  if (req.method === 'GET' && bot && !match[2]) return json(res, 200, view(bot))
+  if (req.method !== 'POST' || (!bot && path !== '/api/bots')) throw fault(404, 'Ruta no encontrada.')
+  const body = await readBody(req)
+  const id = bot?.profile.id ?? randomUUID()
+  if (operations.has(id)) throw fault(409, 'Hay otra operación en curso para este bot.')
+  operations.add(id)
+  try {
+    if (bot && match[2] === 'pair') {
+      if (bot.worker) throw fault(409, 'Este bot ya tiene un proceso activo.')
+      const number = phone(body.phone)
+      if (await hasSession(id) && number !== bot.profile.phone) throw fault(409, 'Este perfil ya tiene una sesión. Crea otro perfil para otro número.')
+      await save(bot, { ...bot.profile, phone: number, enabled: true })
+      await start(bot)
+      return json(res, 202, view(bot))
+    }
+    if (bot && match[2] === 'stop') {
+      if (bot.worker) {
+        const worker = bot.worker
+        await new Promise(resolve => {
+          worker.once('exit', resolve)
+          worker.kill()
+        })
+      }
+      await save(bot, { ...bot.profile, enabled: false })
+      bot.error = ''
+      return json(res, 200, view(bot))
+    }
+    if (bot && match[2] === 'channel') {
+      const url = channelUrl(body.channel)
+      if (!url || url !== bot.profile.channel) throw fault(400, 'Guarda primero el enlace del canal.')
+      const channelId = await getChannelId(url)
+      await save(bot, { ...bot.profile, channelId })
+      if (bot.worker?.connected) bot.worker.send({ type: 'channel-config', id: channelId }, () => {})
+      return json(res, 200, view(bot))
+    }
+    if (bot?.worker) throw fault(409, 'Detén el bot antes de editar su perfil.')
+    const name = String(body.name || '').trim()
+    if (!name || name.length > 60 || /[\u0000-\u001f\u007f,;\\]/.test(name)) throw fault(400, 'Escribe un nombre de entre 1 y 60 caracteres, sin saltos de línea ni separadores de vCard.')
+    const channel = channelUrl(body.channel)
+    const entry = bot ?? { state: 'offline', code: '', error: '' }
+    await save(entry, {
+      id, name, owner: phone(body.owner), photo: photoData(body.photo), channel,
+      channelId: channel === bot?.profile.channel ? bot.profile.channelId : '',
+      phone: bot?.profile.phone || '', enabled: false
+    })
+    bots.set(id, entry)
+    return json(res, bot ? 200 : 201, view(entry))
+  } finally { operations.delete(id) }
+}
+
+for (const id of await readdir(data)) {
+  if (!/^[a-f0-9-]{36}$/.test(id)) continue
+  try {
+    const profile = JSON.parse(await readFile(join(data, id, 'profile.json'), 'utf8'))
+    if (profile.id !== id) continue
+    const bot = { profile, state: 'offline', code: '', error: '' }
+    bots.set(id, bot)
+    if (profile.enabled && profile.phone && await hasSession(id)) await start(bot).catch(() => { bot.error = 'No se pudo iniciar la sesión guardada.' })
+  } catch { console.warn('No se pudo leer un perfil del panel.') }
+}
+
+const assets = {
+  '/': ['index.html', 'text/html'],
+  '/app.js': ['app.js', 'text/javascript'],
+  '/styles.css': ['styles.css', 'text/css']
+}
+const server = createServer(async (req, res) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+  res.setHeader('Referrer-Policy', 'no-referrer')
+  const path = req.url.split('?')[0]
+  try {
+    if (path.startsWith('/api/')) return await api(req, res, path)
+    if (req.method !== 'GET' || !Object.hasOwn(assets, path)) throw fault(404, 'Ruta no encontrada.')
+    const [file, type] = assets[path]
+    const content = await readFile(join(root, 'public', file))
+    res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' })
+    res.end(content)
+  } catch (error) {
+    if (!error.status) console.error(error.message)
+    if (!res.destroyed) json(res, error.status || 500, { error: error.status ? error.message : 'No se pudo completar la operación en el servidor.' })
+  }
+})
+
+server.listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () => {
+  console.log('Panel Princess listo en el puerto', server.address().port)
+})
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.once(signal, () => {
+    for (const bot of bots.values()) bot.worker?.disconnect()
+    server.close()
+  })
+}

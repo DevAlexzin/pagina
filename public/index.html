@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#15201f">
+  <title>Panel Princess</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/"><span class="brand-icon" aria-hidden="true">♛</span><span>Princess <small>Panel de bots</small></span></a>
+    <div id="navigation" hidden>
+      <div class="side-heading"><h2>Mis bots</h2><button type="button" id="new-bot" aria-label="Nuevo bot" title="Nuevo bot">+</button></div>
+      <nav id="bots" aria-label="Bots guardados"></nav>
+      <button type="button" class="logout" id="logout">Cerrar sesión</button>
+    </div>
+  </aside>
+  <main>
+    <section class="access card" id="access">
+      <h1>Acceso al panel</h1>
+      <p>Ingresa la clave del panel para gestionar tus bots.</p>
+      <form id="login">
+        <label for="token">Clave de acceso</label>
+        <input id="token" type="password" required autocomplete="current-password">
+        <button class="primary">Entrar</button>
+        <p class="status" id="login-status" aria-live="polite"></p>
+      </form>
+    </section>
+    <div id="dashboard" hidden>
+      <header class="page-heading">
+        <div><p class="eyebrow">Configuración</p><h1 id="page-title">Nuevo bot</h1></div>
+        <span class="pill" id="connection-state" data-state="offline">Sin vincular</span>
+      </header>
+      <div class="layout">
+        <section class="card profile" aria-labelledby="profile-title">
+          <h2 id="profile-title">Perfil del bot</h2>
+          <form id="profile">
+            <fieldset id="profile-fields">
+              <div class="photo-row">
+                <div class="avatar"><img id="photo-preview" alt="" hidden><span id="initial" aria-hidden="true">P</span></div>
+                <div><label for="photo">Foto del bot</label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG o WebP · hasta 2 MB</small><button type="button" class="link-button" id="remove-photo" hidden>Quitar foto</button></div>
+              </div>
+              <label for="name">Nombre del bot</label>
+              <input id="name" placeholder="Ej. Princess" maxlength="60" required>
+              <label for="owner">Número del owner</label>
+              <input id="owner" type="tel" placeholder="+51 999 999 999" required>
+              <label for="channel">Enlace del canal <small>Opcional</small></label>
+              <input id="channel" type="url" placeholder="https://whatsapp.com/channel/…">
+              <button class="primary" id="save">Guardar perfil</button>
+            </fieldset>
+          </form>
+          <div class="channel-result">
+            <button type="button" class="secondary" id="lookup" disabled>Consultar ID del canal</button>
+            <output id="channel-id" aria-live="polite"></output>
+          </div>
+          <p class="status" role="status" id="profile-status"></p>
+        </section>
+        <section class="card pairing" aria-labelledby="connection-title">
+          <div class="connect-icon" aria-hidden="true">↗</div>
+          <h2 id="connection-title">Vincular WhatsApp</h2>
+          <p>Elige la cuenta desde la que responderá el bot.</p>
+          <form id="pair">
+            <label for="phone">Número de vinculación</label>
+            <input id="phone" type="tel" placeholder="+51 999 999 999" required>
+            <button class="primary" id="request-code" disabled>Generar código</button>
+          </form>
+          <div id="pair-code" class="code-panel" hidden>
+            <p>En WhatsApp, abre <strong>Dispositivos vinculados</strong> y elige <strong>Vincular con número de teléfono</strong>.</p>
+            <output id="code" class="code"></output>
+            <button type="button" class="secondary" id="copy">Copiar código</button>
+          </div>
+          <p class="status" role="status" id="pair-status"></p>
+          <button type="button" class="secondary" id="stop" hidden>Detener bot</button>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
