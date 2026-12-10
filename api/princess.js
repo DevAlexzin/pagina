@@ -12,7 +12,7 @@ export default async function handler(req, res) {
 
   let origin
   try {
-    origin = new URL(process.env.PRINCESS_API_ORIGIN)
+    origin = new URL(process.env.PRINCESS_API_ORIGIN || 'https://pagina-dmiv.onrender.com')
     if (origin.protocol !== 'https:' || origin.username || origin.password ||
         origin.pathname !== '/' || origin.search || origin.hash) throw new Error()
   } catch {
@@ -28,7 +28,7 @@ export default async function handler(req, res) {
     }
     const destination = new URL('/api/bots' + (path ? '/' + path : ''), origin)
     const result = await fetch(destination, {
-      method: req.method, headers, body, redirect: 'error', signal: AbortSignal.timeout(20_000)
+      method: req.method, headers, body, redirect: 'error', signal: AbortSignal.timeout(55_000)
     })
     if (!result.headers.get('content-type')?.includes('application/json')) {
       return reply(res, 502, 'El servidor de Princess devolvió una respuesta inesperada.')

@@ -2,6 +2,14 @@
   "framework": null,
   "outputDirectory": "public",
   "rewrites": [
-    { "source": "/api/bots/:path*", "destination": "/api/princess?path=:path*" }
-  ]
+    {
+      "source": "/api/bots/:path*",
+      "destination": "/api/princess?path=:path*"
+    }
+  ],
+  "functions": {
+    "api/princess.js": {
+      "maxDuration": 60
+    }
+  }
 }
