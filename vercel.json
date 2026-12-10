@@ -1,0 +1,7 @@
+{
+  "framework": null,
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/api/bots/:path*", "destination": "/api/princess?path=:path*" }
+  ]
+}

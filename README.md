@@ -30,3 +30,9 @@ El bot usa la foto en el menú e intenta actualizar la foto de perfil de WhatsAp
 ## Datos
 
 La configuración y la sesión de cada bot viven en `data/<id>/` o en el directorio definido en `DATA_DIR`. Conserva ese volumen entre despliegues y restringe su acceso. El panel no devuelve archivos de sesión a la interfaz. Los comandos de ejecución de código, modificación de archivos del host y exportación de credenciales quedan fuera del entorno gestionado por el panel. El adaptador se comprobó con la revisión de Princess2 indicada arriba.
+
+## Conectar Vercel al servidor
+
+Despliega este repositorio con la integración de GitHub de Vercel. La configuración de Vercel sirve la carpeta `public` y dirige `/api/bots` a la función `api/princess.js`.
+
+En el proyecto de Vercel crea la variable de producción `PRINCESS_API_ORIGIN` con el origen HTTPS del servidor del panel (por ejemplo, `https://bots.example.com`) y vuelve a desplegar. El servidor necesita acceso a WhatsApp y un volumen persistente para `DATA_DIR`. Configura `PANEL_TOKEN` únicamente en ese servidor. Su valor es la clave que introduces al iniciar sesión en el panel.
