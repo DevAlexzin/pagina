@@ -69,8 +69,40 @@ async function save(bot, profile) {
   bot.profile = profile
 }
 
+function sessionPath(id) {
+  return join(data, id, 'runtime/sessions')
+}
+
+function revokedPath(id) {
+  return join(data, id, 'session-revoked')
+}
+
+async function isRevoked(id) {
+  try {
+    await stat(revokedPath(id))
+    return true
+  } catch (error) {
+    if (error.code === 'ENOENT') return false
+    throw error
+  }
+}
+
+async function resetSession(id) {
+  const sessions = sessionPath(id)
+  const groupAttempt = await readFile(join(sessions, 'client-group-attempt')).catch(error => {
+    if (error.code !== 'ENOENT') throw error
+    return null
+  })
+  await rm(sessions, { recursive: true, force: true })
+  if (groupAttempt !== null) {
+    await mkdir(sessions, { recursive: true, mode: 0o700 })
+    await writeFile(join(sessions, 'client-group-attempt'), groupAttempt, { mode: 0o600 })
+  }
+  await rm(revokedPath(id), { force: true })
+}
+
 async function hasSession(id) {
-  const path = join(data, id, 'runtime/sessions/creds.json')
+  const path = join(sessionPath(id), 'creds.json')
   try { return JSON.parse(await readFile(path, 'utf8')).registered === true } catch { return false }
 }
 
@@ -123,7 +155,7 @@ async function stopWorker(bot) {
       worker.kill()
     })
   }
-  await bot.deadlineWrite
+  await Promise.all([bot.deadlineWrite, bot.revocationWrite])
 }
 
 function view(bot, showPhoto = true) {
@@ -194,14 +226,22 @@ async function start(bot) {
           scheduleExpiration(bot, worker)
         }
         break
-      case 'closed':
+      case 'closed': {
+        const issuedCode = bot.state === 'code'
         bot.code = ''
         bot.state = 'connecting'
         if (message.loggedOut) {
-          bot.error = 'WhatsApp cerró la sesión. Vuelve a vincular el dispositivo.'
+          bot.error = issuedCode
+            ? 'WhatsApp rechazó ese intento. Genera un código nuevo e ingrésalo en la cuenta del número indicado.'
+            : 'WhatsApp cerró la sesión anterior. Genera un código nuevo para volver a vincular.'
+          bot.sessionRevoked = true
+          bot.revocationWrite = writeFile(revokedPath(profile.id), '', { mode: 0o600 }).catch(error => {
+            console.warn('No se pudo guardar el estado de la sesión revocada:', error.code)
+          })
           worker.kill()
         }
         break
+      }
       case 'pairing-error':
         bot.error = 'WhatsApp no entregó un código. Revisa el número y la conexión del servidor.'
         worker.kill()
@@ -321,7 +361,13 @@ async function api(req, res, path) {
     if (bot && match[2] === 'pair') {
       if (bot.worker) throw fault(409, 'Este bot ya tiene un proceso activo.')
       const number = phone(body.phone)
-      if (await hasSession(id) && number !== bot.profile.phone) throw fault(409, 'Este perfil ya tiene una sesión. Crea otro perfil para otro número.')
+      await bot.revocationWrite
+      const revoked = bot.sessionRevoked || await isRevoked(id)
+      if (!revoked && await hasSession(id) && number !== bot.profile.phone) throw fault(409, 'Este perfil ya tiene una sesión. Crea otro perfil para otro número.')
+      if (revoked || body.resetSession === true) {
+        await resetSession(id)
+        bot.sessionRevoked = false
+      }
       await bot.deadlineWrite
       // Las pausas conservan el plazo. Una activación posterior al vencimiento abre un período nuevo.
       if (expired(bot)) {
@@ -376,7 +422,7 @@ for (const id of await readdir(data)) {
     if (profile.id !== id) continue
     const bot = { profile, state: 'offline', code: '', error: '', expiresAt: await readDeadline(id) }
     bots.set(id, bot)
-    if (accounts.canRun(profile.account) && !expired(bot) && profile.enabled && profile.phone && await hasSession(id)) await start(bot).catch(() => { bot.error = 'No se pudo iniciar la sesión guardada.' })
+    if (accounts.canRun(profile.account) && !expired(bot) && profile.enabled && profile.phone && !await isRevoked(id) && await hasSession(id)) await start(bot).catch(() => { bot.error = 'No se pudo iniciar la sesión guardada.' })
   } catch { console.warn('No se pudo leer un perfil del panel.') }
 }
 

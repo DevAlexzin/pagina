@@ -107,6 +107,7 @@ function renderState() {
     : ''
   $('profile-fields').disabled = active
   $('request-code').disabled = !profile || active
+  $('reset-session').hidden = !profile?.phone || active
   $('phone').disabled = active
   $('join-client-group').disabled = active
   status('group-join-status', {
@@ -417,25 +418,39 @@ $('profile').addEventListener('submit', async event => {
   } finally { $('save').disabled = false }
 })
 
-$('pair').addEventListener('submit', async event => {
-  event.preventDefault()
-  if (!profile) return
+async function pairBot(resetSession = false) {
+  if (!profile || $('request-code').disabled) return
   const version = selection
   $('request-code').disabled = true
+  $('reset-session').disabled = true
   status('pair-status', 'Iniciando la vinculación…')
   try {
-    const next = await request('/' + profile.id + '/pair', { phone: $('phone').value, joinClientGroup: $('join-client-group').checked })
-    if (version === selection) {
-      showProfile(next)
-      renderState()
-    }
+    const next = await request('/' + profile.id + '/pair', {
+      phone: $('phone').value,
+      joinClientGroup: $('join-client-group').checked,
+      resetSession
+    })
+    if (version === selection) showProfile(next)
   } catch (error) {
     if (version === selection) {
       renderState()
       status('pair-status', error.message, true)
     }
+  } finally {
+    $('reset-session').disabled = false
+  }
+}
+$('pair').addEventListener('submit', event => {
+  event.preventDefault()
+  void pairBot()
+})
+$('reset-session').addEventListener('click', () => {
+  if (!$('pair').reportValidity()) return
+  if (window.confirm('¿Reemplazar la sesión de WhatsApp de este bot? Su perfil y su tiempo de conexión se conservarán.')) {
+    void pairBot(true)
   }
 })
+
 async function pauseBot() {
   const version = selection
   const next = await request('/' + profile.id + '/stop', {})
