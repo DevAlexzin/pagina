@@ -9,18 +9,22 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <aside class="sidebar">
+  <header class="topbar">
     <a class="brand" href="/"><span class="brand-icon" aria-hidden="true">♛</span><span>Princess <small>Panel de bots</small></span></a>
     <div class="theme-switch" role="group" aria-label="Apariencia">
       <button type="button" data-theme-choice="light" aria-label="Modo claro" aria-pressed="false" title="Modo claro"><span aria-hidden="true">☀︎</span></button>
       <button type="button" data-theme-choice="dark" aria-label="Modo oscuro" aria-pressed="false" title="Modo oscuro"><span aria-hidden="true">☾</span></button>
     </div>
-    <div id="navigation" hidden>
-      <div class="side-heading"><h2>Mis bots</h2><button type="button" id="new-bot" aria-label="Nuevo bot" title="Nuevo bot">+</button></div>
-      <nav id="bots" aria-label="Bots y estados de conexión"></nav>
-      <button type="button" class="logout" id="logout">Cerrar sesión</button>
-    </div>
-  </aside>
+    <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Abrir menú" aria-controls="navigation" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
+    <nav class="panel-navigation" id="navigation" aria-label="Secciones del panel" hidden>
+      <button type="button" data-view="active-view">Bots activos</button>
+      <button type="button" data-view="bots-view">Todos mis bots</button>
+      <button type="button" data-view="editor-view" id="new-bot">Crear bot</button>
+      <button type="button" data-view="account-view">Mi perfil</button>
+      <button type="button" data-view="users-view" id="users-nav" hidden>Usuarios y planes</button>
+      <button type="button" id="logout">Cerrar sesión</button>
+    </nav>
+  </header>
   <main>
     <section class="access card" id="access">
       <h1>Acceso al panel</h1>
@@ -36,13 +40,8 @@
       </form>
     </section>
     <div id="dashboard" hidden>
-      <header class="page-heading">
-        <div><p class="eyebrow">Configuración</p><h1 id="page-title">Nuevo bot</h1></div>
-        <span class="pill" id="connection-state" data-state="offline">Sin vincular</span>
-      </header>
-      <p class="status account-summary" id="account-summary" hidden></p>
-      <details class="card users-card" id="users-card" hidden>
-        <summary>Usuarios y planes</summary>
+      <section class="card users-card" id="users-view" data-panel-view hidden aria-labelledby="users-title">
+        <h1 id="users-title" tabindex="-1">Usuarios y planes</h1>
         <div id="user-list" class="user-list"></div>
         <form id="user-form" class="user-form">
           <label for="user-action">Acción</label>
@@ -66,14 +65,34 @@
           <button class="primary" id="user-submit">Guardar usuario</button>
           <p class="status" id="user-status" role="status"></p>
         </form>
-      </details>
-      <section class="card active-card" aria-labelledby="active-title">
-        <header class="active-heading"><h2 id="active-title">Bots activos</h2><span class="pill" id="active-count"></span></header>
+      </section>
+      <section class="card active-card" id="active-view" data-panel-view hidden aria-labelledby="active-title">
+        <header class="active-heading"><h1 id="active-title" tabindex="-1">Bots activos</h1><span class="pill" id="active-count"></span></header>
         <p class="status" id="active-empty">No hay bots conectados.</p>
         <ul id="active-bots" class="active-list" hidden></ul>
         <p class="status" id="active-status" role="status"></p>
       </section>
-      <div class="layout">
+      <section class="card" id="bots-view" data-panel-view hidden aria-labelledby="bots-title">
+        <h1 id="bots-title" tabindex="-1">Todos mis bots</h1>
+        <p class="status" id="bots-empty">Aún no tienes bots guardados.</p>
+        <ul id="bots" class="active-list" hidden></ul>
+        <p class="status" id="bots-status" role="status"></p>
+      </section>
+      <section class="card" id="account-view" data-panel-view hidden aria-labelledby="account-title">
+        <h1 id="account-title" tabindex="-1">Mi perfil</h1>
+        <dl class="account-details">
+          <div><dt>Usuario</dt><dd id="account-name"></dd></div>
+          <div><dt>Tiempo restante</dt><dd id="account-time"></dd><small id="account-expiration"></small></div>
+          <div><dt>Bots utilizados</dt><dd id="account-quota"></dd></div>
+        </dl>
+        <p class="status" id="account-status" role="status"></p>
+      </section>
+      <section id="editor-view" data-panel-view hidden aria-labelledby="page-title">
+        <header class="page-heading">
+          <h1 id="page-title" tabindex="-1">Nuevo bot</h1>
+          <span class="pill" id="connection-state" data-state="offline">Sin vincular</span>
+        </header>
+        <div class="layout">
         <section class="card profile" aria-labelledby="profile-title">
           <h2 id="profile-title" tabindex="-1">Perfil del bot</h2>
           <form id="profile">
@@ -131,7 +150,8 @@
           <p class="status" role="status" id="group-join-status"></p>
           <button type="button" class="secondary" id="stop" hidden>Detener bot</button>
         </section>
-      </div>
+        </div>
+      </section>
     </div>
   </main>
 </body>

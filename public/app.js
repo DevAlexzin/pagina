@@ -9,6 +9,7 @@ let refreshTimer
 let selection = 0
 let listStamp = ''
 let currentAccount = null
+let botCount = 0
 const states = {
   offline: 'Desconectado', connecting: 'Conectando', code: 'Esperando vínculo',
   connected: 'Conectado', expired: 'Vencido'
@@ -68,15 +69,18 @@ function showLogin() {
   sessionStorage.removeItem('princess-panel-key')
   listStamp = ''
   $('dashboard').hidden = true
-  $('navigation').hidden = true
+  setMenu(false)
+  $('menu-toggle').hidden = true
   $('access').hidden = false
-  $('users-card').hidden = true
-  $('users-card').open = false
+  $('users-nav').hidden = true
+  for (const view of document.querySelectorAll('[data-panel-view]')) view.hidden = true
   $('user-form').reset()
   $('user-list').replaceChildren()
-  renderActiveBots([])
+  renderBotList('active-bots', 'active-empty', [], true)
+  renderBotList('bots', 'bots-empty', [], false)
   status('active-status')
-  $('account-summary').hidden = true
+  status('bots-status')
+  botCount = 0
   profile = null
   currentAccount = null
 }
@@ -155,91 +159,104 @@ function showProfile(next) {
   scheduleRefresh()
 }
 
-async function openBot(id, focusProfile = false) {
+function setMenu(open) {
+  $('navigation').hidden = !open
+  $('menu-toggle').setAttribute('aria-expanded', String(open))
+  $('menu-toggle').setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú')
+}
+
+function showView(id) {
+  for (const view of document.querySelectorAll('[data-panel-view]')) view.hidden = view.id !== id
+  for (const button of document.querySelectorAll('[data-view]')) {
+    if (button.dataset.view === id) button.setAttribute('aria-current', 'page')
+    else button.removeAttribute('aria-current')
+  }
+  setMenu(false)
+  $(id).querySelector('h1').focus()
+}
+
+async function openBot(id, statusId) {
   const version = ++selection
   try {
     const next = await request('/' + id)
     if (version !== selection) return
     showProfile(next)
-    for (const item of $('bots').children) item.setAttribute('aria-current', String(item.dataset.id === id))
-    status('active-status')
-    if (focusProfile) $('profile-title').focus()
+    status(statusId)
+    showView('editor-view')
   } catch (error) {
-    if (version === selection) status(focusProfile ? 'active-status' : 'profile-status', error.message, true)
+    if (version === selection) status(statusId, error.message, true)
   }
 }
 
-function renderActiveBots(bots) {
-  const active = bots.filter(bot => bot.state === 'connected')
-  const list = $('active-bots')
+function renderBotList(id, empty, bots, activeOnly) {
+  const list = $(id)
   list.replaceChildren()
-  list.hidden = active.length === 0
-  $('active-empty').hidden = active.length > 0
-  $('active-count').textContent = String(active.length)
-  for (const bot of active) {
+  list.hidden = bots.length === 0
+  $(empty).hidden = bots.length > 0
+  for (const bot of bots) {
     const item = document.createElement('li')
     const detail = document.createElement('div')
     const name = document.createElement('strong')
     name.textContent = bot.name
-    const expiration = document.createElement('small')
-    expiration.textContent = bot.expiresAt ? 'Se apaga el ' + expirationFormat.format(bot.expiresAt) : 'Sin límite de tiempo'
-    detail.append(name, expiration)
+    const description = document.createElement('small')
+    description.textContent = activeOnly
+      ? bot.expiresAt ? 'Se apaga el ' + expirationFormat.format(bot.expiresAt) : 'Sin límite de tiempo'
+      : states[bot.state]
+    detail.append(name, description)
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'secondary'
     button.textContent = 'Ver perfil'
     button.setAttribute('aria-label', 'Ver perfil de ' + bot.name)
-    button.addEventListener('click', () => openBot(bot.id, true))
+    button.addEventListener('click', () => openBot(bot.id, activeOnly ? 'active-status' : 'bots-status'))
     item.append(detail, button)
     list.append(item)
   }
 }
 
 async function refreshList() {
+  const session = token
   const bots = await request('')
-  if (currentAccount) renderAccountSummary(bots.length)
-  const stamp = JSON.stringify([profile?.id, bots.map(({ id, name, state, expiresAt }) => [id, name, state, expiresAt])])
-  if (stamp === listStamp) return bots
+  if (session !== token) return
+  botCount = bots.length
+  renderAccountSummary()
+  const stamp = JSON.stringify(bots.map(({ id, name, state, expiresAt }) => [id, name, state, expiresAt]))
+  if (stamp === listStamp) return
   listStamp = stamp
-  renderActiveBots(bots)
-  $('bots').replaceChildren()
-  for (const bot of bots.sort((a, b) => Number(b.state === 'connected') - Number(a.state === 'connected'))) {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'bot'
-    button.dataset.state = bot.state
-    button.dataset.id = bot.id
-    const name = document.createElement('span')
-    name.textContent = bot.name
-    const state = document.createElement('small')
-    state.textContent = states[bot.state]
-    button.append(name, state)
-    button.setAttribute('aria-current', String(profile?.id === bot.id))
-    button.addEventListener('click', () => openBot(bot.id))
-    $('bots').append(button)
-  }
-  return bots
+  const active = bots.filter(bot => bot.state === 'connected')
+  $('active-count').textContent = String(active.length)
+  renderBotList('active-bots', 'active-empty', active, true)
+  renderBotList('bots', 'bots-empty', bots, false)
 }
 
-function renderAccountSummary(botCount) {
-  const { username, expiresAt, botLimit } = currentAccount
-  $('account-summary').textContent =
-    `${username} · Acceso hasta ${expirationFormat.format(expiresAt)} · ${botCount}/${botLimit} bots`
+function renderAccountSummary() {
+  const account = currentAccount
+  $('account-name').textContent = account?.username ?? 'admin'
+  $('account-quota').textContent = account ? `${botCount}/${account.botLimit}` : `${botCount} · Sin límite`
+  $('account-expiration').textContent = account ? 'Vence el ' + expirationFormat.format(account.expiresAt) : ''
+  if (!account) {
+    $('account-time').textContent = 'Sin vencimiento'
+    return
+  }
+  const remaining = account.expiresAt - Date.now()
+  const hours = Math.max(0, Math.ceil(remaining / 3_600_000))
+  const days = Math.floor(hours / 24)
+  $('account-time').textContent = remaining <= 0 ? 'Vencido'
+    : remaining < 3_600_000 ? 'Menos de 1 hora'
+    : days ? `${days} ${days === 1 ? 'día' : 'días'} y ${hours % 24} h`
+    : `${hours} h`
 }
 
 async function openPanel() {
   const { admin, account } = await request('/account')
   currentAccount = account
-  const bots = await refreshList()
-  $('users-card').hidden = !admin
-  $('account-summary').hidden = !account
-  if (bots.length) {
-    showProfile(await request('/' + bots[0].id))
-    $('bots').firstChild.setAttribute('aria-current', 'true')
-  } else showProfile(null)
+  await refreshList()
+  $('users-nav').hidden = !admin
+  showProfile(null)
   $('access').hidden = true
-  $('navigation').hidden = false
+  $('menu-toggle').hidden = false
   $('dashboard').hidden = false
+  showView('active-view')
 }
 
 $('login').addEventListener('submit', async event => {
@@ -306,9 +323,6 @@ async function refreshUsers() {
   }
 }
 
-$('users-card').addEventListener('toggle', () => {
-  if ($('users-card').open) refreshUsers().catch(error => status('user-status', error.message, true))
-})
 $('user-action').addEventListener('change', renderUserAction)
 renderUserAction()
 $('user-form').addEventListener('submit', async event => {
@@ -331,13 +345,35 @@ $('user-form').addEventListener('submit', async event => {
   } finally { $('user-submit').disabled = false }
 })
 
-$('logout').addEventListener('click', showLogin)
-$('new-bot').addEventListener('click', () => {
-  ++selection
-  showProfile(null)
-  for (const item of $('bots').children) item.setAttribute('aria-current', 'false')
-  $('name').focus()
+$('menu-toggle').addEventListener('click', () => setMenu($('navigation').hidden))
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !$('navigation').hidden) {
+    setMenu(false)
+    $('menu-toggle').focus()
+  }
 })
+$('logout').addEventListener('click', showLogin)
+for (const button of document.querySelectorAll('[data-view]')) {
+  button.addEventListener('click', async () => {
+    const id = button.dataset.view
+    const version = ++selection
+    if (id === 'editor-view') showProfile(null)
+    showView(id)
+    try {
+      if (id === 'users-view') {
+        await refreshUsers()
+      } else if (id === 'account-view') {
+        const { account } = await request('/account')
+        if (version !== selection) return
+        currentAccount = account
+        await refreshList()
+        if (version === selection) status('account-status')
+      }
+    } catch (error) {
+      if (version === selection) status(id === 'users-view' ? 'user-status' : 'account-status', error.message, true)
+    }
+  })
+}
 $('name').addEventListener('input', preview)
 $('photo').addEventListener('change', async () => {
   const file = $('photo').files[0]
