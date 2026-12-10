@@ -267,7 +267,12 @@ async function readBody(req) {
 
 async function api(req, res, path) {
   if (req.method === 'POST' && path === '/api/bots/login') {
-    return json(res, 200, { token: await accounts.login(await readBody(req)) })
+    const body = await readBody(req)
+    if (typeof body.username === 'string' && body.username.trim().toLowerCase() === 'admin' &&
+        typeof body.password === 'string' && timingSafeEqual(digest('Bearer ' + body.password), secret)) {
+      return json(res, 200, { admin: true })
+    }
+    return json(res, 200, { token: await accounts.login(body) })
   }
   const authorization = req.headers.authorization || ''
   const admin = timingSafeEqual(digest(authorization), secret)

@@ -195,13 +195,14 @@ $('login').addEventListener('submit', async event => {
   if (button.disabled) return
   const username = $('username').value.trim()
   const password = $('token').value
-  token = username ? '' : password.trim()
+  token = ''
   button.disabled = true
   button.textContent = 'Conectando…'
   $('render-access').hidden = true
   status('login-status', 'Esperando al servidor. Si estaba inactivo, puede tardar alrededor de un minuto.')
   try {
-    if (username) token = (await request('/login', { username, password })).token
+    const session = await request('/login', { username, password })
+    token = session.admin ? password : session.token
     await openPanel()
     sessionStorage.setItem('princess-panel-key', token)
     $('login').reset()

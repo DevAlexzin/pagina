@@ -49,7 +49,7 @@ Usa Node.js 22, `npm run build:render` como **Build Command** y `npm start` como
 
 ## Accesos para clientes
 
-Entra como administrador con `PANEL_TOKEN`, dejando vacío el campo **Usuario**. En **Usuarios y planes** puedes crear cuentas con contraseña, días de acceso y un límite de bots, renovar sus días, cambiar la contraseña o suspender y reactivar el acceso. Las renovaciones suman días al tiempo restante o, si ya venció, cuentan desde el momento de la renovación. La reactivación de una cuenta suspendida conserva su fecha de vencimiento.
+Entra con el usuario `admin` y usa `PANEL_TOKEN` como contraseña. En **Usuarios y planes** puedes crear cuentas con contraseña, días de acceso y un límite de bots, renovar sus días, cambiar la contraseña o suspender y reactivar el acceso. Las renovaciones suman días al tiempo restante o, si ya venció, cuentan desde el momento de la renovación. La reactivación de una cuenta suspendida conserva su fecha de vencimiento.
 
 Los clientes entran por la misma página con su usuario y contraseña. Solo pueden gestionar los bots que crearon. Los perfiles que ya existían son del administrador. Cuando vence o se suspende un acceso, sus bots se detienen y los perfiles quedan guardados. Después de renovar o reactivar, el cliente puede iniciar sus bots de nuevo con su sesión guardada. El tiempo de conexión por bot sigue siendo independiente del acceso al panel.
 

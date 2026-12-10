@@ -42,6 +42,7 @@ export async function openAccounts(data, secret, fault) {
     writing = true
     try {
       const old = accounts.get(username)
+      if (body.action === 'create' && username === 'admin') throw fault(400, 'El nombre admin está reservado.')
       if (body.action === 'create' && old) throw fault(409, 'Ese usuario ya existe.')
       if (body.action !== 'create' && !old) throw fault(404, 'Usuario no encontrado.')
       const account = old ? { ...old } : { username, suspended: false, version: randomBytes(16).toString('hex') }

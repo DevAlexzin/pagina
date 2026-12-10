@@ -22,9 +22,9 @@
       <h1>Acceso al panel</h1>
       <p>Entra para gestionar tus bots.</p>
       <form id="login">
-        <label for="username">Usuario <small>Déjalo vacío si eres el administrador</small></label>
-        <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32">
-        <label for="token">Contraseña o clave de administrador</label>
+        <label for="username">Usuario</label>
+        <input id="username" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32">
+        <label for="token">Contraseña</label>
         <input id="token" type="password" required autocomplete="current-password">
         <button class="primary" id="login-submit">Entrar</button>
         <p class="status" id="login-status" aria-live="polite"></p>
