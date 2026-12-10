@@ -108,9 +108,9 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
   z-index: 1;
   inset: .85rem .85rem auto auto;
   display: flex;
-  gap: .2rem;
+  gap: .125rem;
   border: 1px solid #4e695b;
-  padding: .2rem;
+  padding: .125rem;
   border-radius: 99px;
   background: #152420;
   color: #edf5ef;
@@ -118,14 +118,14 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
 .theme-switch button {
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2rem;
+  height: 2rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
   color: inherit;
   background: transparent;
-  font-size: 1.3rem;
+  font-size: 1.05rem;
   line-height: 1;
 }
 .theme-switch button:hover { background: #294638; }
