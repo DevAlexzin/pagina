@@ -11,11 +11,10 @@
 <body>
   <aside class="sidebar">
     <a class="brand" href="/"><span class="brand-icon" aria-hidden="true">♛</span><span>Princess <small>Panel de bots</small></span></a>
-    <label class="theme-label" for="theme">Apariencia</label>
-    <select id="theme">
-      <option value="light">Modo claro</option>
-      <option value="dark">Modo oscuro</option>
-    </select>
+    <div class="theme-switch" role="group" aria-label="Apariencia">
+      <button type="button" data-theme-choice="light" aria-label="Modo claro" aria-pressed="false" title="Modo claro"><span aria-hidden="true">☀︎</span></button>
+      <button type="button" data-theme-choice="dark" aria-label="Modo oscuro" aria-pressed="false" title="Modo oscuro"><span aria-hidden="true">☾</span></button>
+    </div>
     <div id="navigation" hidden>
       <div class="side-heading"><h2>Mis bots</h2><button type="button" id="new-bot" aria-label="Nuevo bot" title="Nuevo bot">+</button></div>
       <nav id="bots" aria-label="Bots y estados de conexión"></nav>

@@ -16,18 +16,23 @@ const states = {
 const expirationFormat = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
 
 const themePreference = window.matchMedia('(prefers-color-scheme: dark)')
+const themeButtons = document.querySelectorAll('[data-theme-choice]')
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme
-  $('theme').value = theme
+  for (const button of themeButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme))
+  }
 }
 let savedTheme
 try { savedTheme = localStorage.getItem('princess-theme') } catch {}
 applyTheme(['light', 'dark'].includes(savedTheme) ? savedTheme : themePreference.matches ? 'dark' : 'light')
-$('theme').addEventListener('change', () => {
-  const theme = $('theme').value
-  applyTheme(theme)
-  try { localStorage.setItem('princess-theme', theme) } catch {}
-})
+for (const button of themeButtons) {
+  button.addEventListener('click', () => {
+    const theme = button.dataset.themeChoice
+    applyTheme(theme)
+    try { localStorage.setItem('princess-theme', theme) } catch {}
+  })
+}
 
 async function request(path, body) {
   const headers = token ? { Authorization: 'Bearer ' + token } : {}
