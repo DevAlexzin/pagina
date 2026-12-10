@@ -258,6 +258,20 @@ const server = createServer(async (req, res) => {
   res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
   res.setHeader('Referrer-Policy', 'no-referrer')
   const path = req.url.split('?')[0]
+  if (path.startsWith('/api/')) {
+    res.setHeader('Vary', 'Origin')
+    const allowed = req.headers.origin === 'https://pagina-public.vercel.app'
+    if (allowed) res.setHeader('Access-Control-Allow-Origin', req.headers.origin)
+    if (req.method === 'OPTIONS') {
+      if (!allowed) return json(res, 403, { error: 'Origen no autorizado.' })
+      res.writeHead(204, {
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        'Access-Control-Max-Age': '600'
+      })
+      return res.end()
+    }
+  }
   try {
     if (path.startsWith('/api/')) return await api(req, res, path)
     if (req.method !== 'GET' || !Object.hasOwn(assets, path)) throw fault(404, 'Ruta no encontrada.')

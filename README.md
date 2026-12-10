@@ -33,6 +33,6 @@ La configuración y la sesión de cada bot viven en `data/<id>/` o en el directo
 
 ## Conectar Vercel al servidor
 
-Despliega este repositorio con la integración de GitHub de Vercel. La configuración de Vercel sirve la carpeta `public` y reenvía las rutas `/api/bots` directamente al servidor de Render.
+Despliega este repositorio con la integración de GitHub de Vercel. Vercel sirve la carpeta `public`. El dominio de producción `pagina-public.vercel.app` llama a Render por HTTPS y el servidor autoriza ese origen mediante CORS. Las rutas reescritas quedan disponibles para otros despliegues de Vercel.
 
-El origen HTTPS configurado es `https://pagina-dmiv.onrender.com`. Para usar otro servidor, cambia los destinos de las rutas en `vercel.json` y vuelve a desplegar. El servidor necesita acceso a WhatsApp y un volumen persistente para `DATA_DIR`. Configura `PANEL_TOKEN` únicamente en ese servidor. Su valor es la clave que introduces al iniciar sesión en el panel.
+El origen HTTPS configurado es `https://pagina-dmiv.onrender.com`. Para usar otro servidor, actualiza el origen de la API en `public/app.js` y los destinos en `vercel.json`. Si cambia el dominio de Vercel, actualiza el origen autorizado en `server.mjs` y `public/app.js`. El servidor necesita acceso a WhatsApp y un volumen persistente para `DATA_DIR`. Configura `PANEL_TOKEN` únicamente en ese servidor. Su valor es la clave que introduces al iniciar sesión en el panel.

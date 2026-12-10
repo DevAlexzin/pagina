@@ -1,4 +1,7 @@
 const $ = id => document.getElementById(id)
+const apiOrigin = location.origin === 'https://pagina-public.vercel.app'
+  ? 'https://pagina-dmiv.onrender.com'
+  : ''
 let token = sessionStorage.getItem('princess-panel-key') || ''
 let profile = null
 let photo = ''
@@ -8,7 +11,7 @@ let selection = 0
 async function request(path, body) {
   const headers = { Authorization: 'Bearer ' + token }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  const response = await fetch('/api/bots' + path, {
+  const response = await fetch(apiOrigin + '/api/bots' + path, {
     method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body)
   })
   const data = await response.json().catch(() => {
