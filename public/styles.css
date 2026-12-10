@@ -70,7 +70,7 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
 #stop { margin-top: .7rem; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
 @media (max-width: 640px) {
-  body { grid-template-columns: 1fr; }
+  body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .sidebar { padding: 1rem; }
   #navigation { margin-top: .8rem; }
   #bots { display: flex; overflow-x: auto; margin: .35rem 0 .65rem; }
@@ -91,3 +91,5 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
 
 .checkbox-row { display: flex; align-items: center; gap: .5rem; }
 .checkbox-row input { width: auto; margin: 0; accent-color: var(--green); }
+
+.render-access { display: inline-block; margin-top: .75rem; color: var(--green); font-size: .86rem; }

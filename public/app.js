@@ -18,7 +18,10 @@ async function request(path, body) {
   const headers = { Authorization: 'Bearer ' + token }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const response = await fetch(apiOrigin + '/api/bots' + path, {
-    method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body)
+    method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body),
+    signal: AbortSignal.timeout(75_000)
+  }).catch(() => {
+    throw new Error('No se pudo conectar al servidor. Si estaba inactivo, puede tardar alrededor de un minuto en despertar.')
   })
   const data = await response.json().catch(() => {
     throw new Error(`La API del panel no respondió con el formato esperado (HTTP ${response.status}). Si Render estaba inactivo, espera un minuto y vuelve a intentar.`)
@@ -166,14 +169,26 @@ async function openPanel() {
 
 $('login').addEventListener('submit', async event => {
   event.preventDefault()
+  const button = $('login-submit')
+  if (button.disabled) return
   const key = $('token').value.trim()
   token = key
+  button.disabled = true
+  button.textContent = 'Conectando…'
+  $('render-access').hidden = true
+  status('login-status', 'Esperando al servidor. Si estaba inactivo, puede tardar alrededor de un minuto.')
   try {
     await openPanel()
     sessionStorage.setItem('princess-panel-key', key)
     $('login').reset()
     status('login-status')
-  } catch (error) { status('login-status', error.message, true) }
+  } catch (error) {
+    status('login-status', error.message, true)
+    $('render-access').hidden = !apiOrigin || !token
+  } finally {
+    button.disabled = false
+    button.textContent = 'Entrar'
+  }
 })
 $('logout').addEventListener('click', showLogin)
 $('new-bot').addEventListener('click', () => {
