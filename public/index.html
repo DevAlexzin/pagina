@@ -13,7 +13,7 @@
     <a class="brand" href="/"><span class="brand-icon" aria-hidden="true">♛</span><span>Princess <small>Panel de bots</small></span></a>
     <div id="navigation" hidden>
       <div class="side-heading"><h2>Mis bots</h2><button type="button" id="new-bot" aria-label="Nuevo bot" title="Nuevo bot">+</button></div>
-      <nav id="bots" aria-label="Bots guardados"></nav>
+      <nav id="bots" aria-label="Bots y estados de conexión"></nav>
       <button type="button" class="logout" id="logout">Cerrar sesión</button>
     </div>
   </aside>
@@ -48,12 +48,26 @@
               <input id="owner" type="tel" placeholder="+51 999 999 999" required>
               <label for="channel">Enlace del canal <small>Opcional</small></label>
               <input id="channel" type="url" placeholder="https://whatsapp.com/channel/…">
+              <label for="duration">Tiempo de conexión <small>Opcional</small></label>
+              <div class="duration-fields">
+                <input id="duration" type="number" min="1" step="1" placeholder="Sin límite" aria-describedby="duration-help">
+                <select id="duration-unit" aria-label="Unidad de tiempo">
+                  <option value="1">Minutos</option>
+                  <option value="60">Horas</option>
+                  <option value="1440" selected>Días</option>
+                </select>
+              </div>
+              <small class="field-note" id="duration-help">El tiempo empieza cuando el bot se conecta.</small>
               <button class="primary" id="save">Guardar perfil</button>
             </fieldset>
           </form>
           <div class="channel-result">
             <button type="button" class="secondary" id="lookup" disabled>Consultar ID del canal</button>
             <output id="channel-id" aria-live="polite"></output>
+          </div>
+          <div class="profile-actions" id="profile-actions" hidden>
+            <button type="button" class="secondary" id="edit">Editar perfil</button>
+            <button type="button" class="secondary danger" id="delete">Eliminar bot</button>
           </div>
           <p class="status" role="status" id="profile-status"></p>
         </section>
@@ -71,6 +85,7 @@
             <output id="code" class="code"></output>
             <button type="button" class="secondary" id="copy">Copiar código</button>
           </div>
+          <p class="status" id="expiration" hidden></p>
           <p class="status" role="status" id="pair-status"></p>
           <button type="button" class="secondary" id="stop" hidden>Detener bot</button>
         </section>

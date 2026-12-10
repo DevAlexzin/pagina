@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import { fork } from 'node:child_process'
-import { mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { prepareRuntime } from './runtime.mjs'
@@ -17,6 +17,8 @@ const bots = new Map()
 const lookups = new Map()
 const operations = new Set()
 const pairingTimeout = 150_000
+const minute = 60_000
+const maxDuration = 365 * 24 * 60
 const phonePattern = /^[1-9]\d{9,14}$/
 const channelPattern = /^https:\/\/(?:www\.)?whatsapp\.com\/channel\/([a-z\d]{16,64})\/?(?:\?[^\s#]*)?$/i
 await mkdir(data, { recursive: true, mode: 0o700 })
@@ -67,9 +69,62 @@ async function hasSession(id) {
   try { return JSON.parse(await readFile(path, 'utf8')).registered === true } catch { return false }
 }
 
+function duration(value) {
+  if (value == null || value === '') return null
+  if (!Number.isInteger(value) || value < 1 || value > maxDuration) {
+    throw fault(400, 'La duración debe estar entre 1 minuto y 365 días.')
+  }
+  return value
+}
+
+function deadlinePath(id) {
+  return join(data, id, 'deadline.json')
+}
+
+async function readDeadline(id) {
+  try {
+    const expiresAt = Number(await readFile(deadlinePath(id), 'utf8'))
+    return Number.isSafeInteger(expiresAt) && expiresAt > 0 ? expiresAt : null
+  } catch (error) {
+    if (error.code === 'ENOENT') return null
+    throw error
+  }
+}
+
+function expired(bot) {
+  return bot.expiresAt != null && bot.expiresAt <= Date.now()
+}
+
+function scheduleExpiration(bot, worker) {
+  clearTimeout(bot.expirationTimer)
+  if (bot.expiresAt == null) return
+  if (expired(bot)) {
+    bot.code = ''
+    bot.error = 'Terminó el tiempo de conexión del bot.'
+    worker.kill()
+    return
+  }
+  bot.expirationTimer = setTimeout(() => {
+    if (bot.worker === worker) scheduleExpiration(bot, worker)
+  }, Math.min(bot.expiresAt - Date.now(), 2_147_483_647))
+}
+
+async function stopWorker(bot) {
+  const worker = bot.worker
+  if (worker) {
+    await new Promise(resolve => {
+      worker.once('exit', resolve)
+      worker.once('error', resolve)
+      worker.kill()
+    })
+  }
+  await bot.deadlineWrite
+}
+
 function view(bot, showPhoto = true) {
   const { photo, enabled, ...profile } = bot.profile
-  return { ...profile, ...(showPhoto ? { photo } : {}), state: bot.state, code: bot.code, error: bot.error }
+  return { ...profile, ...(showPhoto ? { photo } : {}), state: expired(bot) ? 'expired' : bot.state, code: bot.code, error: bot.error,
+    durationMinutes: profile.durationMinutes ?? null, expiresAt: bot.expiresAt ?? null }
 }
 
 async function start(bot) {
@@ -97,6 +152,7 @@ async function start(bot) {
   bot.state = 'connecting'
   bot.error = ''
   bot.code = ''
+  scheduleExpiration(bot, worker)
   const timer = setTimeout(() => {
     bot.error = 'La vinculación agotó el tiempo de espera. Inténtalo de nuevo.'
     worker.kill()
@@ -111,9 +167,21 @@ async function start(bot) {
         break
       case 'connected':
         clearTimeout(timer)
+        if (expired(bot)) return scheduleExpiration(bot, worker)
         bot.code = ''
         bot.error = ''
         bot.state = 'connected'
+        if (profile.durationMinutes && bot.expiresAt == null) {
+          bot.expiresAt = Date.now() + profile.durationMinutes * minute
+          const path = deadlinePath(profile.id)
+          bot.deadlineWrite = writeFile(path + '.tmp', String(bot.expiresAt), { mode: 0o600 })
+            .then(() => rename(path + '.tmp', path))
+            .catch(() => {
+              bot.error = 'No se pudo guardar el vencimiento. El bot se detuvo.'
+              worker.kill()
+            })
+          scheduleExpiration(bot, worker)
+        }
         break
       case 'closed':
         bot.code = ''
@@ -134,6 +202,7 @@ async function start(bot) {
   })
   function reset() {
     clearTimeout(timer)
+    clearTimeout(bot.expirationTimer)
     bot.worker = null
     bot.code = ''
     bot.state = 'offline'
@@ -185,7 +254,7 @@ async function readBody(req) {
 async function api(req, res, path) {
   if (!timingSafeEqual(digest(req.headers.authorization || ''), secret)) throw fault(401, 'Clave de acceso incorrecta.')
   if (req.method === 'GET' && path === '/api/bots') return json(res, 200, [...bots.values()].map(bot => view(bot, false)))
-  const match = /^\/api\/bots\/([a-f0-9-]{36})(?:\/(pair|channel|stop))?$/.exec(path)
+  const match = /^\/api\/bots\/([a-f0-9-]{36})(?:\/(pair|channel|stop|delete))?$/.exec(path)
   const bot = match && bots.get(match[1])
   if (req.method === 'GET' && bot && !match[2]) return json(res, 200, view(bot))
   if (req.method !== 'POST' || (!bot && path !== '/api/bots')) throw fault(404, 'Ruta no encontrada.')
@@ -194,23 +263,35 @@ async function api(req, res, path) {
   if (operations.has(id)) throw fault(409, 'Hay otra operación en curso para este bot.')
   operations.add(id)
   try {
+    if (bot && bots.get(id) !== bot) throw fault(404, 'El bot ya no existe.')
+    if (bot && match[2] === 'delete') {
+      await save(bot, { ...bot.profile, enabled: false })
+      await stopWorker(bot)
+      const removed = join(data, '.deleted-' + id)
+      await rename(join(data, id), removed)
+      bots.delete(id)
+      await rm(removed, { recursive: true, force: true }).catch(() => {
+        console.warn('No se pudo limpiar por completo el directorio del bot eliminado.')
+      })
+      return json(res, 200, { deleted: id })
+    }
     if (bot && match[2] === 'pair') {
       if (bot.worker) throw fault(409, 'Este bot ya tiene un proceso activo.')
       const number = phone(body.phone)
       if (await hasSession(id) && number !== bot.profile.phone) throw fault(409, 'Este perfil ya tiene una sesión. Crea otro perfil para otro número.')
+      await bot.deadlineWrite
+      // Las pausas conservan el plazo. Una activación posterior al vencimiento abre un período nuevo.
+      if (expired(bot)) {
+        await rm(deadlinePath(id), { force: true })
+        bot.expiresAt = null
+      }
       await save(bot, { ...bot.profile, phone: number, enabled: true })
       await start(bot)
       return json(res, 202, view(bot))
     }
     if (bot && match[2] === 'stop') {
-      if (bot.worker) {
-        const worker = bot.worker
-        await new Promise(resolve => {
-          worker.once('exit', resolve)
-          worker.kill()
-        })
-      }
       await save(bot, { ...bot.profile, enabled: false })
+      await stopWorker(bot)
       bot.error = ''
       return json(res, 200, view(bot))
     }
@@ -226,12 +307,19 @@ async function api(req, res, path) {
     const name = String(body.name || '').trim()
     if (!name || name.length > 60 || /[\u0000-\u001f\u007f,;\\]/.test(name)) throw fault(400, 'Escribe un nombre de entre 1 y 60 caracteres, sin saltos de línea ni separadores de vCard.')
     const channel = channelUrl(body.channel)
+    const durationMinutes = duration(body.durationMinutes === undefined ? bot?.profile.durationMinutes : body.durationMinutes)
     const entry = bot ?? { state: 'offline', code: '', error: '' }
+    const previousDuration = bot?.profile.durationMinutes ?? null
     await save(entry, {
       id, name, owner: phone(body.owner), photo: photoData(body.photo), channel,
       channelId: channel === bot?.profile.channel ? bot.profile.channelId : '',
-      phone: bot?.profile.phone || '', enabled: false
+      phone: bot?.profile.phone || '', enabled: false, durationMinutes
     })
+    if (bot && previousDuration !== durationMinutes) {
+      await bot.deadlineWrite
+      await rm(deadlinePath(id), { force: true })
+      bot.expiresAt = null
+    }
     bots.set(id, entry)
     return json(res, bot ? 200 : 201, view(entry))
   } finally { operations.delete(id) }
@@ -242,9 +330,9 @@ for (const id of await readdir(data)) {
   try {
     const profile = JSON.parse(await readFile(join(data, id, 'profile.json'), 'utf8'))
     if (profile.id !== id) continue
-    const bot = { profile, state: 'offline', code: '', error: '' }
+    const bot = { profile, state: 'offline', code: '', error: '', expiresAt: await readDeadline(id) }
     bots.set(id, bot)
-    if (profile.enabled && profile.phone && await hasSession(id)) await start(bot).catch(() => { bot.error = 'No se pudo iniciar la sesión guardada.' })
+    if (!expired(bot) && profile.enabled && profile.phone && await hasSession(id)) await start(bot).catch(() => { bot.error = 'No se pudo iniciar la sesión guardada.' })
   } catch { console.warn('No se pudo leer un perfil del panel.') }
 }
 

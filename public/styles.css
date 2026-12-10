@@ -77,3 +77,14 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
   .bot { flex-shrink: 0; max-width: 14rem; }
   .page-heading { align-items: start; }
 }
+
+.bot { display: grid; gap: .25rem; }
+.bot small { color: #c6ded0; font-size: .7rem; }
+.bot[data-state="connected"] small { color: #a9e9bb; }
+.pill[data-state="expired"] { background: #f7e1e1; color: #823838; }
+.duration-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5.5rem, auto); gap: .55rem; }
+.duration-fields select { font: inherit; color: var(--ink); background: #fbfdfc; border: 1px solid #c4d3ca; border-radius: .55rem; margin-top: .38rem; padding: .65rem; }
+.field-note { color: var(--muted); display: block; margin-top: .35rem; }
+.profile-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }
+.danger { color: #973e3e; }
+.pairing #expiration { margin-top: .85rem; }

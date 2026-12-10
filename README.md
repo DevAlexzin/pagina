@@ -36,3 +36,9 @@ La configuración y la sesión de cada bot viven en `data/<id>/` o en el directo
 Despliega este repositorio con la integración de GitHub de Vercel. Vercel sirve la carpeta `public`. El dominio de producción `pagina-public.vercel.app` llama a Render por HTTPS y el servidor autoriza ese origen mediante CORS. Las rutas reescritas quedan disponibles para otros despliegues de Vercel.
 
 El origen HTTPS configurado es `https://pagina-dmiv.onrender.com`. Para usar otro servidor, actualiza el origen de la API en `public/app.js` y los destinos en `vercel.json`. Si cambia el dominio de Vercel, actualiza el origen autorizado en `server.mjs` y `public/app.js`. El servidor necesita acceso a WhatsApp y un volumen persistente para `DATA_DIR`. Configura `PANEL_TOKEN` únicamente en ese servidor. Su valor es la clave que introduces al iniciar sesión en el panel.
+
+## Tiempo de conexión y gestión
+
+En el perfil puedes indicar una duración en minutos, horas o días (hasta 365 días). Un campo vacío permite que el bot siga activo hasta detenerlo. El plazo empieza cuando WhatsApp confirma la primera conexión y se conserva al pausar, reconectar o reiniciar el servicio con almacenamiento persistente. Al vencer, se detiene el proceso. Volver a iniciarlo después del vencimiento abre otro período. Si cambias la duración, el nuevo plazo empieza en la siguiente conexión.
+
+En **Mis bots** aparecen primero los conectados. Selecciona un bot para editarlo o eliminarlo. Editar un bot activo requiere detenerlo. Eliminar un bot borra sus datos y su sesión local. Para quitar también el dispositivo de la cuenta de WhatsApp, usa **Dispositivos vinculados** en el teléfono.

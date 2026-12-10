@@ -7,6 +7,12 @@ let profile = null
 let photo = ''
 let refreshTimer
 let selection = 0
+let listStamp = ''
+const states = {
+  offline: 'Desconectado', connecting: 'Conectando', code: 'Esperando vínculo',
+  connected: 'Conectado', expired: 'Vencido'
+}
+const expirationFormat = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
 
 async function request(path, body) {
   const headers = { Authorization: 'Bearer ' + token }
@@ -34,6 +40,7 @@ function showLogin() {
   clearTimeout(refreshTimer)
   token = ''
   sessionStorage.removeItem('princess-panel-key')
+  listStamp = ''
   $('dashboard').hidden = true
   $('navigation').hidden = true
   $('access').hidden = false
@@ -50,10 +57,15 @@ function preview() {
 
 function renderState() {
   const state = profile?.state ?? 'offline'
-  const active = state !== 'offline'
+  const active = ['connecting', 'code', 'connected'].includes(state)
   $('page-title').textContent = profile?.name ?? 'Nuevo bot'
   $('connection-state').dataset.state = state
-  $('connection-state').textContent = { offline: 'Desconectado', connecting: 'Conectando', code: 'Esperando vínculo', connected: 'Conectado' }[state]
+  $('connection-state').textContent = states[state]
+  $('profile-actions').hidden = !profile
+  $('expiration').hidden = !profile?.expiresAt
+  $('expiration').textContent = profile?.expiresAt
+    ? (state === 'expired' ? 'Venció el ' : 'Se apaga el ') + expirationFormat.format(profile.expiresAt)
+    : ''
   $('profile-fields').disabled = active
   $('request-code').disabled = !profile || active
   $('phone').disabled = active
@@ -67,7 +79,7 @@ function renderState() {
 
 function scheduleRefresh() {
   clearTimeout(refreshTimer)
-  if (!profile || profile.state === 'offline') return
+  if (!profile || ['offline', 'expired'].includes(profile.state)) return
   const version = selection
   const id = profile.id
   refreshTimer = setTimeout(async () => {
@@ -89,6 +101,10 @@ function showProfile(next) {
   $('owner').value = next?.owner || ''
   $('channel').value = next?.channel || ''
   $('phone').value = next?.phone || ''
+  const minutes = next?.durationMinutes
+  const unit = !minutes || minutes % 1440 === 0 ? 1440 : minutes % 60 === 0 ? 60 : 1
+  $('duration-unit').value = unit
+  $('duration').value = minutes ? minutes / unit : ''
   $('photo').value = ''
   photo = next?.photo || ''
   status('profile-status')
@@ -99,12 +115,20 @@ function showProfile(next) {
 
 async function refreshList() {
   const bots = await request('')
+  const stamp = JSON.stringify([profile?.id, bots.map(({ id, name, state }) => [id, name, state])])
+  if (stamp === listStamp) return bots
+  listStamp = stamp
   $('bots').replaceChildren()
-  for (const bot of bots) {
+  for (const bot of bots.sort((a, b) => Number(b.state === 'connected') - Number(a.state === 'connected'))) {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'bot'
-    button.textContent = bot.name
+    button.dataset.state = bot.state
+    const name = document.createElement('span')
+    name.textContent = bot.name
+    const state = document.createElement('small')
+    state.textContent = states[bot.state]
+    button.append(name, state)
     button.setAttribute('aria-current', String(profile?.id === bot.id))
     button.addEventListener('click', async () => {
       const version = ++selection
@@ -181,7 +205,8 @@ $('profile').addEventListener('submit', async event => {
   $('save').disabled = true
   try {
     const next = await request(profile ? '/' + profile.id : '', {
-      name: $('name').value, owner: $('owner').value, channel: $('channel').value, photo
+      name: $('name').value, owner: $('owner').value, channel: $('channel').value, photo,
+      durationMinutes: $('duration').value === '' ? null : Number($('duration').value) * Number($('duration-unit').value)
     })
     if (version === selection) {
       showProfile(next)
@@ -212,16 +237,51 @@ $('pair').addEventListener('submit', async event => {
     }
   }
 })
-$('stop').addEventListener('click', async () => {
+async function pauseBot() {
   const version = selection
+  const next = await request('/' + profile.id + '/stop', {})
+  if (version !== selection) return false
+  showProfile(next)
+  return true
+}
+
+$('stop').addEventListener('click', async () => {
   $('stop').disabled = true
-  try {
-    const next = await request('/' + profile.id + '/stop', {})
-    if (version === selection) showProfile(next)
-  } catch (error) {
-    if (version === selection) status('pair-status', error.message, true)
+  try { await pauseBot() } catch (error) {
+    status('pair-status', error.message, true)
   } finally { $('stop').disabled = false }
 })
+$('edit').addEventListener('click', async () => {
+  $('edit').disabled = true
+  try {
+    if ($('profile-fields').disabled) {
+      if (!window.confirm('Para editar el perfil, el bot se detendrá. ¿Continuar?')) return
+      if (!await pauseBot()) return
+    }
+    $('name').focus()
+  } catch (error) {
+    status('profile-status', error.message, true)
+  } finally { $('edit').disabled = false }
+})
+$('delete').addEventListener('click', async () => {
+  if (!window.confirm(`¿Eliminar «${profile.name}» y su sesión guardada?`)) return
+  const version = selection
+  $('delete').disabled = true
+  try {
+    await request('/' + profile.id + '/delete', {})
+    if (version === selection) {
+      ++selection
+      showProfile(null)
+      status('profile-status', 'Bot eliminado.')
+    }
+    await refreshList()
+  } catch (error) {
+    if (version === selection) status('profile-status', error.message, true)
+  } finally { $('delete').disabled = false }
+})
+setInterval(() => {
+  if (!$('dashboard').hidden) refreshList().catch(() => {})
+}, 5000)
 $('lookup').addEventListener('click', async () => {
   const version = selection
   $('lookup').disabled = true
