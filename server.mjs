@@ -271,8 +271,11 @@ const server = createServer(async (req, res) => {
   }
 })
 
-server.listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () => {
-  console.log('Panel Princess listo en el puerto', server.address().port)
+const port = Number(process.env.PORT || 3000)
+const host = process.env.RENDER === 'true' ? '0.0.0.0' : process.env.HOST || '127.0.0.1'
+server.listen(port, host, () => {
+  const address = server.address()
+  console.log(`Panel Princess listo en ${address.address}:${address.port}`)
 })
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
