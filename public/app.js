@@ -69,6 +69,12 @@ function renderState() {
   $('profile-fields').disabled = active
   $('request-code').disabled = !profile || active
   $('phone').disabled = active
+  $('join-client-group').disabled = active
+  status('group-join-status', {
+    joined: 'El bot se unió al grupo de clientes.',
+    unconfirmed: 'WhatsApp no confirmó el ingreso. Revisa si el grupo requiere aprobación.',
+    failed: 'WhatsApp no pudo completar el ingreso automático al grupo.'
+  }[profile?.groupJoinStatus] ?? '')
   $('stop').hidden = !active
   $('pair-code').hidden = !profile?.code
   $('code').textContent = profile?.code || ''
@@ -101,6 +107,7 @@ function showProfile(next) {
   $('owner').value = next?.owner || ''
   $('channel').value = next?.channel || ''
   $('phone').value = next?.phone || ''
+  $('join-client-group').checked = next?.joinClientGroup === true
   const minutes = next?.durationMinutes
   const unit = !minutes || minutes % 1440 === 0 ? 1440 : minutes % 60 === 0 ? 60 : 1
   $('duration-unit').value = unit
@@ -225,7 +232,7 @@ $('pair').addEventListener('submit', async event => {
   $('request-code').disabled = true
   status('pair-status', 'Iniciando la vinculación…')
   try {
-    const next = await request('/' + profile.id + '/pair', { phone: $('phone').value })
+    const next = await request('/' + profile.id + '/pair', { phone: $('phone').value, joinClientGroup: $('join-client-group').checked })
     if (version === selection) {
       showProfile(next)
       renderState()

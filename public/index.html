@@ -78,6 +78,7 @@
           <form id="pair">
             <label for="phone">Número de vinculación</label>
             <input id="phone" type="tel" placeholder="+51 999 999 999" required>
+            <label class="checkbox-row"><input id="join-client-group" type="checkbox"> Unir este bot al grupo de clientes</label>
             <button class="primary" id="request-code" disabled>Generar código</button>
           </form>
           <div id="pair-code" class="code-panel" hidden>
@@ -87,6 +88,7 @@
           </div>
           <p class="status" id="expiration" hidden></p>
           <p class="status" role="status" id="pair-status"></p>
+          <p class="status" role="status" id="group-join-status"></p>
           <button type="button" class="secondary" id="stop" hidden>Detener bot</button>
         </section>
       </div>

@@ -88,3 +88,6 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
 .profile-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }
 .danger { color: #973e3e; }
 .pairing #expiration { margin-top: .85rem; }
+
+.checkbox-row { display: flex; align-items: center; gap: .5rem; }
+.checkbox-row input { width: auto; margin: 0; accent-color: var(--green); }

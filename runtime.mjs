@@ -44,11 +44,30 @@ export async function prepareRuntime(source, target, profile) {
             process.send?.({ type: 'code', code })`)
   worker = replaceRequired(worker, '            pairingCodeRequested = false', "            pairingCodeRequested = false\n            process.send?.({ type: 'pairing-error' })")
   worker = replaceRequired(worker, "    if (connection === 'close') {", "    if (connection === 'close') {\n        process.send?.({ type: 'closed', loggedOut: reason === DisconnectReason.loggedOut })")
-  worker = replaceRequired(worker, "            await socket.groupAcceptInvite('IbavA5kMSr4GJljeeSyZnJ')", `            if (process.env.BOT_HAS_PHOTO) {
-                await socket.updateProfilePicture(socket.user.id || socket.user.jid, { url: './storage/img/menu.jpg' })
-            }`)
-  worker = replaceRequired(worker, "    if (connection === 'open') {", "    if (connection === 'open') {\n        process.send?.({ type: 'connected' })")
+  const previousJoin = /\r?\n        try \{\r?\n            await socket\.groupAcceptInvite\('[A-Za-z0-9]{20,24}'\)\r?\n        \} catch \{\}\r?\n/
+  worker = worker.replace(previousJoin, '\n')
+  worker = replaceRequired(worker, "    if (connection === 'open') {", `    if (connection === 'open') {
+        process.send?.({ type: 'connected' })
+        if (process.env.BOT_JOIN_CLIENT_GROUP === '1') void joinClientGroup(socket)
+        if (process.env.BOT_HAS_PHOTO) {
+            await socket.updateProfilePicture(socket.user.id || socket.user.jid, { url: './storage/img/menu.jpg' }).catch(() => {})
+        }`)
   worker += `
+async function joinClientGroup(socket) {
+    try {
+        const { writeFile } = await import('node:fs/promises')
+        await writeFile('sessions/client-group-attempt', '', { flag: 'wx', mode: 0o600 })
+    } catch (error) {
+        if (error.code !== 'EEXIST') process.send?.({ type: 'group-join', status: 'failed' })
+        return
+    }
+    try {
+        const jid = await socket.groupAcceptInvite('KqmspOg5RUWDCNkTLuTe8Y')
+        process.send?.({ type: 'group-join', status: jid ? 'joined' : 'unconfirmed' })
+    } catch {
+        process.send?.({ type: 'group-join', status: 'failed' })
+    }
+}
 process.on('message', async message => {
     if (message.type === 'channel-config') {
         global.panelChannelId = message.id

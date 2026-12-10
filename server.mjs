@@ -126,7 +126,7 @@ async function stopWorker(bot) {
 function view(bot, showPhoto = true) {
   const { photo, enabled, ...profile } = bot.profile
   return { ...profile, ...(showPhoto ? { photo } : {}), state: expired(bot) ? 'expired' : bot.state, code: bot.code, error: bot.error,
-    durationMinutes: profile.durationMinutes ?? null, expiresAt: bot.expiresAt ?? null }
+    durationMinutes: profile.durationMinutes ?? null, expiresAt: bot.expiresAt ?? null, groupJoinStatus: bot.groupJoinStatus ?? null }
 }
 
 async function start(bot) {
@@ -150,6 +150,7 @@ async function start(bot) {
       PATH: process.env.PATH, NODE_ENV: 'production',
       FORCED_COLOR: '0', PAIRING_NUMBER: profile.phone,
       BOT_HAS_PHOTO: profile.photo ? '1' : '',
+      BOT_JOIN_CLIENT_GROUP: profile.joinClientGroup ? '1' : '',
       ...(process.env.NODE_EXTRA_CA_CERTS && { NODE_EXTRA_CA_CERTS: process.env.NODE_EXTRA_CA_CERTS }),
       ...Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(https?_proxy|no_proxy|node_use_env_proxy)$/i.test(key)))
     }
@@ -200,6 +201,9 @@ async function start(bot) {
       case 'pairing-error':
         bot.error = 'WhatsApp no entregó un código. Revisa el número y la conexión del servidor.'
         worker.kill()
+        break
+      case 'group-join':
+        bot.groupJoinStatus = message.status
         break
       case 'channel-result':
         lookups.get(message.request)?.(message.id)
@@ -291,7 +295,7 @@ async function api(req, res, path) {
         await rm(deadlinePath(id), { force: true })
         bot.expiresAt = null
       }
-      await save(bot, { ...bot.profile, phone: number, enabled: true })
+      await save(bot, { ...bot.profile, phone: number, enabled: true, joinClientGroup: body.joinClientGroup === true })
       await start(bot)
       return json(res, 202, view(bot))
     }
@@ -319,7 +323,7 @@ async function api(req, res, path) {
     await save(entry, {
       id, name, owner: phone(body.owner), photo: photoData(body.photo), channel,
       channelId: channel === bot?.profile.channel ? bot.profile.channelId : '',
-      phone: bot?.profile.phone || '', enabled: false, durationMinutes
+      phone: bot?.profile.phone || '', enabled: false, durationMinutes, joinClientGroup: bot?.profile.joinClientGroup === true
     })
     if (bot && previousDuration !== durationMinutes) {
       await bot.deadlineWrite
