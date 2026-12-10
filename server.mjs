@@ -8,7 +8,9 @@ import { prepareRuntime } from './runtime.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const data = resolve(process.env.DATA_DIR || join(root, 'data'))
-const source = resolve(process.env.PRINCESS_DIR || join(root, '../Princess2'))
+const bundledSource = join(root, '.princess2')
+const source = resolve(root, process.env.PRINCESS_DIR?.trim() ||
+  (process.env.RENDER === 'true' ? bundledSource : '../Princess2'))
 const token = process.env.PANEL_TOKEN
 if (!token || token.length < 24) throw new Error('Configura PANEL_TOKEN con al menos 24 caracteres.')
 const digest = value => createHash('sha256').update(value).digest()
@@ -132,9 +134,13 @@ async function start(bot) {
   const profile = bot.profile
   const runtime = join(data, profile.id, 'runtime')
   try {
-    await stat(join(source, 'node_modules/@whiskeysockets/baileys'))
-  } catch {
-    throw fault(503, 'Instala las dependencias en el checkout de Princess2 antes de vincular.')
+    await Promise.all([
+      stat(join(source, 'starlights.js')),
+      stat(join(source, 'node_modules/@whiskeysockets/baileys/package.json'))
+    ])
+  } catch (error) {
+    console.warn('Princess2 no está disponible en', source, error.code)
+    throw fault(503, 'Render no encontró Princess2 o sus dependencias. Revisa el comando de compilación y la variable PRINCESS_DIR.')
   }
   await prepareRuntime(source, runtime, profile)
   const worker = fork(join(runtime, 'starlights.js'), [], {

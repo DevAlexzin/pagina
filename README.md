@@ -42,3 +42,7 @@ El origen HTTPS configurado es `https://pagina-dmiv.onrender.com`. Para usar otr
 En el perfil puedes indicar una duración en minutos, horas o días (hasta 365 días). Un campo vacío permite que el bot siga activo hasta detenerlo. El plazo empieza cuando WhatsApp confirma la primera conexión y se conserva al pausar, reconectar o reiniciar el servicio con almacenamiento persistente. Al vencer, se detiene el proceso. Volver a iniciarlo después del vencimiento abre otro período. Si cambias la duración, el nuevo plazo empieza en la siguiente conexión.
 
 En **Mis bots** aparecen primero los conectados. Selecciona un bot para editarlo o eliminarlo. Editar un bot activo requiere detenerlo. Eliminar un bot borra sus datos y su sesión local. Para quitar también el dispositivo de la cuenta de WhatsApp, usa **Dispositivos vinculados** en el teléfono.
+
+## Render
+
+Usa Node.js 22, `npm run build:render` como **Build Command** y `npm start` como **Start Command**. La compilación instala y comprueba Princess2 y Baileys en `.princess2`, que es la ruta predeterminada del servicio en Render. Si ya definiste `PRINCESS_DIR`, debe apuntar a `.princess2`. Configura `PANEL_TOKEN` en **Environment**.
