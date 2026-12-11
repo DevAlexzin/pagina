@@ -62,7 +62,7 @@ async function joinClientGroup(socket) {
         return
     }
     try {
-        const jid = await socket.groupAcceptInvite('KqmspOg5RUWDCNkTLuTe8Y')
+        const jid = await socket.groupAcceptInvite('JN6mtu04wjlKlNy4uWaWTF')
         process.send?.({ type: 'group-join', status: jid ? 'joined' : 'unconfirmed' })
     } catch {
         process.send?.({ type: 'group-join', status: 'failed' })
