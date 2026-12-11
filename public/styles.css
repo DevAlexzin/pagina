@@ -118,8 +118,9 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
 .account-details dd { margin: .35rem 0 0; font-size: 1.2rem; font-weight: 750; overflow-wrap: anywhere; }
 .account-details small { display: block; margin-top: .25rem; color: var(--muted); }
 :is(#active-view, #bots-view, #account-view, #users-view) { max-width: 54rem; margin-inline: auto; }
-.user-list { display: grid; gap: .4rem; margin-top: .8rem; }
-.user-list button { text-align: left; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .35rem 1rem; }
+.user-list { display: grid; gap: .65rem; padding: 0; list-style: none; }
+.user-list li { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .65rem; }
+.user-list li small { flex: 1 1 12rem; }
 .user-list small { color: var(--muted); }
 .user-form select { font: inherit; width: 100%; margin-top: .38rem; padding: .65rem; border-radius: .55rem; border: 1px solid #c4d3ca; background: #fbfdfc; color: var(--ink); }
 .user-plan { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }

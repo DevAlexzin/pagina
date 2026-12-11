@@ -25,7 +25,7 @@ export async function openAccounts(data, secret, fault) {
     return createHmac('sha256', secret).update('princess-session:' + payload).digest('base64url')
   }
   function active(account) {
-    return Boolean(account && !account.suspended && account.expiresAt > Date.now())
+    return Boolean(account && !account.deleted && !account.suspended && account.expiresAt > Date.now())
   }
   function summary(account) {
     const { username, expiresAt, botLimit, suspended } = account
@@ -44,7 +44,7 @@ export async function openAccounts(data, secret, fault) {
       const old = accounts.get(username)
       if (body.action === 'create' && username === 'admin') throw fault(400, 'El nombre admin está reservado.')
       if (body.action === 'create' && old) throw fault(409, 'Ese usuario ya existe.')
-      if (body.action !== 'create' && !old) throw fault(404, 'Usuario no encontrado.')
+      if (body.action !== 'create' && (!old || old.deleted)) throw fault(404, 'Usuario no encontrado.')
       const account = old ? { ...old } : { username, suspended: false, version: randomBytes(16).toString('hex') }
       switch (body.action) {
         case 'create': case 'password': {
@@ -62,6 +62,12 @@ export async function openAccounts(data, secret, fault) {
           account.expiresAt = Math.max(Date.now(), old.expiresAt) + bounded(body.days, 365, 'Indica entre 1 y 365 días.') * day
           if (body.botLimit !== undefined) account.botLimit = bounded(body.botLimit, 100, 'El límite debe estar entre 1 y 100 bots.')
           break
+        case 'limit':
+          account.botLimit = bounded(body.botLimit, 100, 'El límite debe estar entre 1 y 100 bots.')
+          break
+        case 'delete':
+          account.deleted = true
+          break
         case 'suspend': case 'resume':
           account.suspended = body.action === 'suspend'
           account.version = randomBytes(16).toString('hex')
@@ -69,7 +75,7 @@ export async function openAccounts(data, secret, fault) {
         default: throw fault(400, 'Acción desconocida.')
       }
       const next = new Map(accounts)
-      next.set(username, account)
+      next.set(username, account.deleted ? { username, deleted: true } : account)
       await writeFile(file + '.tmp', JSON.stringify([...next.values()]), { mode: 0o600 })
       await rename(file + '.tmp', file)
       accounts = next
@@ -95,7 +101,7 @@ export async function openAccounts(data, secret, fault) {
     let hash
     pending++
     try { hash = await derive(body.password, account?.salt || salt, 64) } finally { pending-- }
-    if (!account || !timingSafeEqual(hash, Buffer.from(account.hash, 'hex')) || accounts.get(username) !== account) {
+    if (!account || account.deleted || !timingSafeEqual(hash, Buffer.from(account.hash, 'hex')) || accounts.get(username) !== account) {
       throw fault(401, 'Usuario o contraseña incorrectos.')
     }
     if (!active(account)) throw fault(401, account.suspended ? 'Tu acceso está suspendido.' : 'Tu acceso venció. Contacta al administrador.')
@@ -120,7 +126,7 @@ export async function openAccounts(data, secret, fault) {
   }
   return {
     login, authenticate, update,
-    list: () => [...accounts.values()].map(summary),
+    list: () => [...accounts.values()].filter(account => !account.deleted).map(summary),
     canRun: username => !username || active(accounts.get(username))
   }
 }

@@ -289,21 +289,25 @@ $('login').addEventListener('submit', async event => {
 function renderUserAction() {
   const action = $('user-action').value
   const withPassword = action === 'create' || action === 'password'
-  const withPlan = action === 'create' || action === 'renew'
+  const withDays = action === 'create' || action === 'renew'
+  const withPlan = withDays || action === 'limit'
+  $('user-days-field').hidden = !withDays
+  $('user-days').labels[0].textContent = action === 'renew' ? 'Días a añadir' : 'Días de acceso'
   $('user-password-field').hidden = !withPassword
   $('user-password').required = withPassword
   $('user-password').disabled = !withPassword
   $('user-plan').hidden = !withPlan
-  $('user-days').required = withPlan
+  $('user-days').required = withDays
   $('user-limit').required = withPlan
-  $('user-days').disabled = !withPlan
+  $('user-days').disabled = !withDays
   $('user-limit').disabled = !withPlan
 }
 
 async function refreshUsers() {
   const users = await request('/users')
   $('user-list').replaceChildren()
-  for (const user of users) {
+  $('users-empty').hidden = users.length > 0
+  for (const user of users.sort((a, b) => a.username.localeCompare(b.username))) {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'secondary'
@@ -312,7 +316,10 @@ async function refreshUsers() {
     const info = document.createElement('small')
     const state = user.suspended ? 'Suspendido' : user.expiresAt <= Date.now() ? 'Vencido' : 'Activo'
     info.textContent = `${state} · ${user.botLimit} bots · ${expirationFormat.format(user.expiresAt)}`
-    button.append(name, info)
+    const row = document.createElement('li')
+    row.append(name, info, button)
+    button.textContent = 'Editar'
+    button.setAttribute('aria-label', `Editar ${user.username}`)
     button.addEventListener('click', () => {
       $('user-action').value = user.suspended ? 'resume' : 'renew'
       $('user-name').value = user.username
@@ -320,7 +327,28 @@ async function refreshUsers() {
       renderUserAction()
       $('user-action').focus()
     })
-    $('user-list').append(button)
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.className = 'secondary danger'
+    remove.textContent = 'Eliminar'
+    remove.setAttribute('aria-label', `Eliminar ${user.username}`)
+    remove.addEventListener('click', async () => {
+      if (!confirm(`¿Eliminar a ${user.username}? Perderá el acceso y sus bots se detendrán. Sus perfiles seguirán disponibles para el administrador.`)) return
+      remove.disabled = true
+      try {
+        await request('/users', { action: 'delete', username: user.username })
+        if ($('user-name').value.trim().toLowerCase() === user.username) {
+          $('user-form').reset()
+          renderUserAction()
+        }
+        await refreshUsers()
+        status('user-status', 'Usuario eliminado.')
+      } catch (error) {
+        status('user-status', error.message, true)
+      } finally { remove.disabled = false }
+    })
+    row.append(remove)
+    $('user-list').append(row)
   }
 }
 
@@ -333,8 +361,8 @@ $('user-form').addEventListener('submit', async event => {
   if (action === 'create' || action === 'password') body.password = $('user-password').value
   if (action === 'create' || action === 'renew') {
     body.days = Number($('user-days').value)
-    body.botLimit = Number($('user-limit').value)
   }
+  if (action === 'create' || action === 'renew' || action === 'limit') body.botLimit = Number($('user-limit').value)
   $('user-submit').disabled = true
   try {
     await request('/users', body)

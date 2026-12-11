@@ -42,12 +42,14 @@
     <div id="dashboard" hidden>
       <section class="card users-card" id="users-view" data-panel-view hidden aria-labelledby="users-title">
         <h1 id="users-title" tabindex="-1">Usuarios y planes</h1>
-        <div id="user-list" class="user-list"></div>
+        <p id="users-empty" hidden>Aún no has creado usuarios.</p>
+        <ul id="user-list" class="user-list"></ul>
         <form id="user-form" class="user-form">
           <label for="user-action">Acción</label>
           <select id="user-action">
             <option value="create">Crear usuario</option>
             <option value="renew">Renovar acceso y actualizar límite</option>
+            <option value="limit">Cambiar límite de bots</option>
             <option value="suspend">Suspender acceso</option>
             <option value="resume">Reactivar acceso</option>
             <option value="password">Cambiar contraseña</option>
@@ -59,7 +61,7 @@
             <input id="user-password" type="password" minlength="10" maxlength="128" autocomplete="new-password">
           </div>
           <div class="user-plan" id="user-plan">
-            <div><label for="user-days">Días de acceso</label><input type="number" id="user-days" min="1" max="365" value="30"></div>
+            <div id="user-days-field"><label for="user-days">Días de acceso</label><input type="number" id="user-days" min="1" max="365" value="30"></div>
             <div><label for="user-limit">Límite de bots</label><input type="number" id="user-limit" min="1" max="100" value="1"></div>
           </div>
           <button class="primary" id="user-submit">Guardar usuario</button>
