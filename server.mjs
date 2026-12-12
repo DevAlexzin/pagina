@@ -227,13 +227,15 @@ async function start(bot) {
         }
         break
       case 'closed': {
+        const reason = Number.isInteger(message.reason) ? message.reason : null
+        console.warn(`[WhatsApp] Bot ${profile.id} desconectado. Código: ${reason ?? 'desconocido'}.`)
         const issuedCode = bot.state === 'code'
         bot.code = ''
         bot.state = 'connecting'
         if (message.loggedOut) {
           bot.error = issuedCode
             ? 'WhatsApp rechazó ese intento. Genera un código nuevo e ingrésalo en la cuenta del número indicado.'
-            : 'WhatsApp cerró la sesión anterior. Genera un código nuevo para volver a vincular.'
+            : 'WhatsApp cerró la sesión anterior (código 401). Genera un código nuevo para volver a vincular.'
           bot.sessionRevoked = true
           bot.revocationWrite = writeFile(revokedPath(profile.id), '', { mode: 0o600 }).catch(error => {
             console.warn('No se pudo guardar el estado de la sesión revocada:', error.code)
@@ -262,8 +264,14 @@ async function start(bot) {
     bot.state = 'offline'
     bot.error ||= 'El proceso de WhatsApp se detuvo.'
   }
-  worker.once('exit', reset)
-  worker.once('error', reset)
+  worker.once('exit', (code, signal) => {
+    if (code || signal) console.warn(`[WhatsApp] Proceso del bot ${profile.id} finalizado: ${signal ?? code}.`)
+    reset()
+  })
+  worker.once('error', error => {
+    console.warn(`[WhatsApp] No se pudo ejecutar el bot ${profile.id}: ${error.code ?? 'error desconocido'}.`)
+    reset()
+  })
 }
 
 function getChannelId(url, canAccess) {

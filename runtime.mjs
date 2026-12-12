@@ -78,7 +78,7 @@ async function panelCommandReply(socket, chat, command, run) {
   worker = replaceRequired(worker, 'const code = await socket.requestPairingCode(pairingNumber)', `const code = await socket.requestPairingCode(pairingNumber)
             process.send?.({ type: 'code', code })`)
   worker = replaceRequired(worker, '            pairingCodeRequested = false', "            pairingCodeRequested = false\n            process.send?.({ type: 'pairing-error' })")
-  worker = replaceRequired(worker, "    if (connection === 'close') {", "    if (connection === 'close') {\n        process.send?.({ type: 'closed', loggedOut: reason === DisconnectReason.loggedOut })")
+  worker = replaceRequired(worker, "    if (connection === 'close') {", "    if (connection === 'close') {\n        process.send?.({ type: 'closed', reason, loggedOut: reason === DisconnectReason.loggedOut })")
   const previousJoin = /\r?\n        try \{\r?\n            await socket\.groupAcceptInvite\('[A-Za-z0-9]{20,24}'\)\r?\n        \} catch \{\}\r?\n/
   worker = worker.replace(previousJoin, '\n')
   worker = replaceRequired(worker, "    if (connection === 'open') {", `    if (connection === 'open') {
