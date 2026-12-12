@@ -35,55 +35,146 @@ for (const button of themeButtons) {
   })
 }
 
-const colorPicker = $('panel-color')
+const palette = $('color-palette')
+const plane = $('palette-plane')
+const hueInput = $('palette-hue')
 const hexInput = $('panel-hex')
+const slots = document.querySelectorAll('[data-palette-slot]')
 const swatches = document.querySelectorAll('[data-panel-color]')
+const defaultColors = ['#226347', '#152420']
+const hexPattern = /^#[0-9a-f]{6}$/i
+const clampUnit = value => Math.max(0, Math.min(1, value))
+let paletteColors = [...defaultColors]
+let customColors = false
+let selectedColor = 0
 
-function applyPanelColor(color, persist = true) {
-  if (color && !/^#[0-9a-f]{6}$/i.test(color)) return
-  const root = document.documentElement
-  if (color) root.style.setProperty('--panel-accent', color)
-  else root.style.removeProperty('--panel-accent')
-  root.toggleAttribute('data-custom-color', Boolean(color))
-  colorPicker.value = hexInput.value = color || '#226347'
-  for (const swatch of swatches) {
-    swatch.setAttribute('aria-pressed', String(swatch.dataset.panelColor === color))
+function hexToHsv(hex) {
+  const [red, green, blue] = hex.slice(1).match(/../g).map(value => parseInt(value, 16) / 255)
+  const maximum = Math.max(red, green, blue)
+  const delta = maximum - Math.min(red, green, blue)
+  let hue = 0
+  if (delta) {
+    if (maximum === red) hue = (green - blue) / delta
+    else if (maximum === green) hue = 2 + (blue - red) / delta
+    else hue = 4 + (red - green) / delta
   }
-  if (persist) {
-    try {
-      if (color) localStorage.setItem('princess-panel-color', color)
-      else localStorage.removeItem('princess-panel-color')
-    } catch {}
+  return { hue: (hue * 60 + 360) % 360, saturation: maximum ? delta / maximum : 0, value: maximum }
+}
+
+function hsvToHex({ hue, saturation, value }) {
+  const channel = offset => {
+    const sector = (offset + hue / 60) % 6
+    const intensity = value * (1 - saturation * Math.max(0, Math.min(sector, 4 - sector, 1)))
+    return Math.round(intensity * 255).toString(16).padStart(2, '0')
+  }
+  return '#' + channel(5) + channel(3) + channel(1)
+}
+
+try {
+  const saved = localStorage.getItem('princess-panel-color')
+  const colors = saved && hexPattern.test(saved) ? [saved, saved] : JSON.parse(saved)
+  if (Array.isArray(colors) && colors.length === 2 && colors.every(color => typeof color === 'string' && hexPattern.test(color))) {
+    paletteColors = colors.map(color => color.toLowerCase())
+    customColors = true
+  }
+} catch {}
+
+let hsv = hexToHsv(paletteColors[selectedColor])
+
+function renderPalette() {
+  const root = document.documentElement
+  root.style.setProperty('--panel-accent', paletteColors[0])
+  root.style.setProperty('--panel-secondary', paletteColors[1])
+  root.toggleAttribute('data-custom-color', customColors)
+  hueInput.value = Math.round(hsv.hue) % 360
+  hexInput.value = paletteColors[selectedColor]
+  plane.style.setProperty('--pick-hue', hsv.hue)
+  plane.style.setProperty('--pick-x', hsv.saturation * 100 + '%')
+  plane.style.setProperty('--pick-y', (1 - hsv.value) * 100 + '%')
+  for (const [index, slot] of slots.entries()) {
+    slot.style.setProperty('--swatch', paletteColors[index])
+    slot.setAttribute('aria-pressed', String(index === selectedColor))
+  }
+  for (const swatch of swatches) {
+    swatch.setAttribute('aria-pressed', String(swatch.dataset.panelColor === paletteColors[selectedColor]))
   }
 }
 
-try { applyPanelColor(localStorage.getItem('princess-panel-color'), false) } catch {}
-colorPicker.addEventListener('input', () => applyPanelColor(colorPicker.value))
+function updatePalette({ reset = false } = {}) {
+  if (reset) {
+    paletteColors = [...defaultColors]
+    customColors = false
+    hsv = hexToHsv(paletteColors[selectedColor])
+  } else {
+    paletteColors[selectedColor] = hsvToHex(hsv)
+    customColors = true
+  }
+  renderPalette()
+  try {
+    if (customColors) localStorage.setItem('princess-panel-color', JSON.stringify(paletteColors))
+    else localStorage.removeItem('princess-panel-color')
+  } catch {}
+}
+
+function useHex(color) {
+  hsv = hexToHsv(color)
+  updatePalette()
+}
+
+for (const [index, slot] of slots.entries()) {
+  slot.addEventListener('click', () => {
+    selectedColor = index
+    hsv = hexToHsv(paletteColors[index])
+    renderPalette()
+  })
+}
+hueInput.addEventListener('input', () => {
+  hsv.hue = Number(hueInput.value)
+  updatePalette()
+})
+function pointColor(event) {
+  const bounds = plane.getBoundingClientRect()
+  hsv.saturation = clampUnit((event.clientX - bounds.left) / bounds.width)
+  hsv.value = 1 - clampUnit((event.clientY - bounds.top) / bounds.height)
+  updatePalette()
+}
+plane.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return
+  plane.setPointerCapture(event.pointerId)
+  pointColor(event)
+})
+plane.addEventListener('pointermove', event => {
+  if (plane.hasPointerCapture(event.pointerId)) pointColor(event)
+})
+plane.addEventListener('keydown', event => {
+  const step = event.shiftKey ? .1 : .02
+  if (event.key === 'ArrowLeft') hsv.saturation = clampUnit(hsv.saturation - step)
+  else if (event.key === 'ArrowRight') hsv.saturation = clampUnit(hsv.saturation + step)
+  else if (event.key === 'ArrowDown') hsv.value = clampUnit(hsv.value - step)
+  else if (event.key === 'ArrowUp') hsv.value = clampUnit(hsv.value + step)
+  else return
+  event.preventDefault()
+  updatePalette()
+})
 hexInput.addEventListener('change', () => {
   const value = '#' + hexInput.value.trim().replace(/^#/, '').toLowerCase()
-  if (!/^#[0-9a-f]{6}$/.test(value)) {
-    hexInput.setCustomValidity('Escribe un color como #2563eb.')
-    hexInput.reportValidity()
-    hexInput.setCustomValidity('')
-    hexInput.value = colorPicker.value
-    return
-  }
-  applyPanelColor(value)
+  if (hexPattern.test(value)) useHex(value)
+  else hexInput.value = paletteColors[selectedColor]
 })
 for (const swatch of swatches) {
   swatch.style.setProperty('--swatch', swatch.dataset.panelColor)
-  swatch.addEventListener('click', () => applyPanelColor(swatch.dataset.panelColor))
+  swatch.addEventListener('click', () => useHex(swatch.dataset.panelColor))
 }
-$('reset-panel-color').addEventListener('click', () => applyPanelColor(''))
+$('reset-panel-color').addEventListener('click', () => updatePalette({ reset: true }))
 document.addEventListener('pointerdown', event => {
-  const palette = $('color-palette')
   if (palette.open && !palette.contains(event.target)) palette.open = false
 })
-$('color-palette').addEventListener('keydown', event => {
+palette.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return
-  $('color-palette').open = false
-  $('color-palette').querySelector('summary').focus()
+  palette.open = false
+  palette.querySelector('summary').focus()
 })
+renderPalette()
 
 async function request(path, body) {
   const headers = token ? { Authorization: 'Bearer ' + token } : {}

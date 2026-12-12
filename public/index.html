@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#15201f">
   <title>Panel Princess</title>
-  <link rel="stylesheet" href="/styles.css?v=3">
-  <script type="module" src="/app.js?v=3"></script>
+  <link rel="stylesheet" href="/styles.css?v=4">
+  <script type="module" src="/app.js?v=4"></script>
 </head>
 <body>
   <header class="topbar">
@@ -18,11 +18,14 @@
     <details class="color-palette" id="color-palette">
       <summary aria-label="Color del panel" title="Color del panel"><span aria-hidden="true">🎨</span></summary>
       <div class="palette-panel">
-        <label for="panel-color">Color del panel</label>
-        <div class="palette-inputs">
-          <input type="color" id="panel-color" value="#226347">
-          <input type="text" id="panel-hex" value="#226347" maxlength="7" aria-label="Código hexadecimal" spellcheck="false">
+        <div class="palette-slots" role="group" aria-label="Colores del degradado">
+          <button type="button" data-palette-slot="0" aria-pressed="true">Principal</button>
+          <button type="button" data-palette-slot="1" aria-pressed="false">Secundario</button>
         </div>
+        <div id="palette-plane" tabindex="0" aria-label="Saturación y claridad. Usa las flechas para ajustar."><span aria-hidden="true"></span></div>
+        <input type="range" id="palette-hue" min="0" max="359" value="154" aria-label="Tono">
+        <div id="palette-gradient" aria-label="Vista previa del degradado"></div>
+        <input type="text" id="panel-hex" value="#226347" maxlength="7" aria-label="Código hexadecimal" spellcheck="false">
         <div class="palette-swatches" aria-label="Colores sugeridos">
           <button type="button" data-panel-color="#2563eb" aria-label="Azul"></button>
           <button type="button" data-panel-color="#9333ea" aria-label="Morado"></button>
