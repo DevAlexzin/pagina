@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#15201f">
   <title>Panel Princess</title>
-  <link rel="stylesheet" href="/styles.css">
-  <script type="module" src="/app.js"></script>
+  <link rel="stylesheet" href="/styles.css?v=2">
+  <script type="module" src="/app.js?v=2"></script>
 </head>
 <body>
   <header class="topbar">
@@ -44,11 +44,11 @@
       <section class="card" id="commands-view" data-panel-view hidden aria-labelledby="commands-title">
         <h1 id="commands-title" tabindex="-1">Comandos</h1>
         <label for="command-bot">Bot</label>
-        <select id="command-bot"></select>
+        <select id="command-bot" disabled><option value="">Cargando bots…</option></select>
         <label for="command-search">Buscar comando</label>
         <input type="search" id="command-search" placeholder="Ej. perfil, registrar usuario o descargar video">
         <div id="command-results" class="command-results"></div>
-        <button type="button" class="secondary" id="add-command-style">Editar por nombre</button>
+        <button type="button" class="secondary" id="add-command-style" disabled>Editar por nombre</button>
         <form id="command-form">
           <fieldset id="command-fields" disabled>
             <div id="command-styles"></div>

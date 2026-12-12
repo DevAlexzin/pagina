@@ -497,7 +497,7 @@ const server = createServer(async (req, res) => {
     if (req.method !== 'GET' || !Object.hasOwn(assets, path)) throw fault(404, 'Ruta no encontrada.')
     const [file, type] = assets[path]
     const content = await readFile(join(root, 'public', file))
-    res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' })
+    res.writeHead(200, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-cache' })
     res.end(content)
   } catch (error) {
     if (!error.status) console.error(error.message)

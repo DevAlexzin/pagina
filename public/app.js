@@ -262,10 +262,13 @@ async function showCommands(version) {
   commandCatalog = []
   $('command-results').replaceChildren()
   status('commands-status')
-  select.replaceChildren(new Option('Elige un bot', ''))
+  select.disabled = true
+  select.replaceChildren(new Option('Cargando bots…', ''))
   await loadCommandBot()
   const bots = await request('')
   if (version !== selection) return
+  select.replaceChildren(new Option(bots.length ? 'Elige un bot' : 'No hay bots guardados', ''))
+  select.disabled = bots.length === 0
   for (const bot of bots) select.add(new Option(bot.name, bot.id))
   if (bots.length === 1) {
     select.value = bots[0].id

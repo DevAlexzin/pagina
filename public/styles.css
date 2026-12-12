@@ -219,7 +219,17 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
 }
 
 #commands-view { max-width: 54rem; margin-inline: auto; }
-#command-bot { width: 100%; }
+#command-bot {
+  display: block;
+  width: 100%;
+  margin-top: .38rem;
+  padding: .72rem .8rem;
+  border: 1px solid var(--edge);
+  border-radius: .55rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
 .command-results { display: flex; flex-wrap: wrap; gap: .45rem; margin-block: .8rem; }
 .command-results small { flex-basis: 100%; }
 #command-form { margin-top: 1rem; }
