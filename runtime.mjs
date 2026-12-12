@@ -1,10 +1,13 @@
-import { cp, mkdir, readFile, readdir, writeFile, symlink } from 'node:fs/promises'
+import { cp, mkdir, readFile, readdir, rm, writeFile, symlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
+const retiredSubbotPlugins = [
+  'serbot-bots.js', 'serbot-code.js', 'serbot-delserbot.js', 'serbot-serbot.js', 'serbot-stop.js'
+]
 const excluded = new Set([
   'owner-exec.js', 'owner-exec2.js', 'owner-savefile.js', 'owner-deletefile.js',
   'owner-update.js', 'owner-getsesion.js', 'owner-clearsession.js',
-  'owner-getdb.js', 'owner-restart.js', 'serbot-code.js', 'serbot-serbot.js'
+  'owner-getdb.js', 'owner-restart.js', ...retiredSubbotPlugins
 ])
 
 function replaceRequired(source, before, after) {
@@ -18,6 +21,7 @@ export async function prepareRuntime(source, target, profile) {
   for (const name of ['package.json', 'lib', 'plugins', 'handler.js', 'storage/img']) {
     await cp(join(source, name), join(target, name), { recursive: true, filter: path => !excluded.has(basename(path)) })
   }
+  await Promise.all(retiredSubbotPlugins.map(name => rm(join(target, 'plugins', name), { force: true })))
   if (profile.commandStyles?.length) {
     const handler = join(target, 'handler.js')
     const original = await readFile(handler, 'utf8')
@@ -123,7 +127,7 @@ process.on('disconnect', () => process.exit(0))
 
   const menu = join(target, 'plugins/main-menu.js')
   const menuSource = await readFile(menu, 'utf8')
-  await writeFile(menu, menuSource.replace('soy *Princess*', 'soy *${global.botname}*').replace('*Alex*', '*${global.botname}*'))
+  await writeFile(menu, menuSource.replace(/^ *'serbot': 'Sub-Bots',\r?\n/m, '').replace('soy *Princess*', 'soy *${global.botname}*').replace('*Alex*', '*${global.botname}*'))
 
   const info = join(target, 'plugins/main-infobot.js')
   const infoSource = await readFile(info, 'utf8')
