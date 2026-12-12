@@ -233,3 +233,58 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
 .command-results { display: flex; flex-wrap: wrap; gap: .45rem; margin-block: .8rem; }
 .command-results small { flex-basis: 100%; }
 #command-form { margin-top: 1rem; }
+
+.color-palette { order: 3; position: relative; flex: none; }
+.color-palette summary {
+  display: grid;
+  place-items: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  border-radius: .55rem;
+  cursor: pointer;
+  list-style: none;
+}
+.color-palette summary::-webkit-details-marker { display: none; }
+.palette-panel {
+  position: absolute;
+  z-index: 5;
+  inset-inline-end: 0;
+  width: min(16rem, calc(100vw - 2rem));
+  margin-top: .5rem;
+  padding: .85rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: .65rem;
+  box-shadow: 0 .5rem 1.5rem #0003;
+}
+.palette-panel label { margin: 0; }
+.palette-inputs { display: grid; grid-template-columns: 3rem 1fr; gap: .5rem; }
+.palette-inputs input[type="color"] { height: 2.75rem; padding: .2rem; cursor: pointer; }
+.palette-swatches { display: flex; gap: .55rem; margin-top: .8rem; }
+.palette-swatches button {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--edge);
+  border-radius: .35rem;
+  background: var(--swatch);
+}
+.palette-swatches [aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+:root[data-custom-color] {
+  --green: color-mix(in srgb, var(--panel-accent) 45%, #172122);
+  --mint: color-mix(in srgb, var(--panel-accent) 18%, white);
+  --edge: color-mix(in srgb, var(--panel-accent) 22%, #dce6e1);
+  --panel-button: color-mix(in srgb, var(--panel-accent) 42%, #101515);
+}
+:root[data-custom-color][data-theme="dark"] {
+  --green: color-mix(in srgb, var(--panel-accent) 44%, white);
+  --mint: color-mix(in srgb, var(--panel-accent) 22%, #17201f);
+  --edge: color-mix(in srgb, var(--panel-accent) 25%, #3a4545);
+}
+[data-custom-color] body { background: color-mix(in srgb, var(--panel-accent) 8%, #f6f8f8); }
+[data-custom-color][data-theme="dark"] body { background: color-mix(in srgb, var(--panel-accent) 10%, #111617); }
+[data-custom-color] .topbar { background: color-mix(in srgb, var(--panel-accent) 26%, #151b1c); }
+[data-custom-color] .primary { background: var(--panel-button); border-color: var(--panel-button); }
+[data-custom-color] .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--panel-button) 87%, black); }
+[data-custom-color] :is(.brand-icon, .connect-icon, .avatar, .pill[data-state="connected"]) { color: var(--green); }

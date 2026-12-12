@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#15201f">
   <title>Panel Princess</title>
-  <link rel="stylesheet" href="/styles.css?v=2">
-  <script type="module" src="/app.js?v=2"></script>
+  <link rel="stylesheet" href="/styles.css?v=3">
+  <script type="module" src="/app.js?v=3"></script>
 </head>
 <body>
   <header class="topbar">
@@ -15,6 +15,24 @@
       <button type="button" data-theme-choice="light" aria-label="Modo claro" aria-pressed="false" title="Modo claro"><span aria-hidden="true">☀︎</span></button>
       <button type="button" data-theme-choice="dark" aria-label="Modo oscuro" aria-pressed="false" title="Modo oscuro"><span aria-hidden="true">☾</span></button>
     </div>
+    <details class="color-palette" id="color-palette">
+      <summary aria-label="Color del panel" title="Color del panel"><span aria-hidden="true">🎨</span></summary>
+      <div class="palette-panel">
+        <label for="panel-color">Color del panel</label>
+        <div class="palette-inputs">
+          <input type="color" id="panel-color" value="#226347">
+          <input type="text" id="panel-hex" value="#226347" maxlength="7" aria-label="Código hexadecimal" spellcheck="false">
+        </div>
+        <div class="palette-swatches" aria-label="Colores sugeridos">
+          <button type="button" data-panel-color="#2563eb" aria-label="Azul"></button>
+          <button type="button" data-panel-color="#9333ea" aria-label="Morado"></button>
+          <button type="button" data-panel-color="#db2777" aria-label="Rosa"></button>
+          <button type="button" data-panel-color="#c2410c" aria-label="Naranja"></button>
+          <button type="button" data-panel-color="#0f766e" aria-label="Turquesa"></button>
+        </div>
+        <button type="button" class="link-button" id="reset-panel-color">Restaurar color original</button>
+      </div>
+    </details>
     <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Abrir menú" aria-controls="navigation" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
     <nav class="panel-navigation" id="navigation" aria-label="Secciones del panel" hidden>
       <button type="button" data-view="active-view">Bots activos</button>

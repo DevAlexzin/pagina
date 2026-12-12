@@ -35,6 +35,56 @@ for (const button of themeButtons) {
   })
 }
 
+const colorPicker = $('panel-color')
+const hexInput = $('panel-hex')
+const swatches = document.querySelectorAll('[data-panel-color]')
+
+function applyPanelColor(color, persist = true) {
+  if (color && !/^#[0-9a-f]{6}$/i.test(color)) return
+  const root = document.documentElement
+  if (color) root.style.setProperty('--panel-accent', color)
+  else root.style.removeProperty('--panel-accent')
+  root.toggleAttribute('data-custom-color', Boolean(color))
+  colorPicker.value = hexInput.value = color || '#226347'
+  for (const swatch of swatches) {
+    swatch.setAttribute('aria-pressed', String(swatch.dataset.panelColor === color))
+  }
+  if (persist) {
+    try {
+      if (color) localStorage.setItem('princess-panel-color', color)
+      else localStorage.removeItem('princess-panel-color')
+    } catch {}
+  }
+}
+
+try { applyPanelColor(localStorage.getItem('princess-panel-color'), false) } catch {}
+colorPicker.addEventListener('input', () => applyPanelColor(colorPicker.value))
+hexInput.addEventListener('change', () => {
+  const value = '#' + hexInput.value.trim().replace(/^#/, '').toLowerCase()
+  if (!/^#[0-9a-f]{6}$/.test(value)) {
+    hexInput.setCustomValidity('Escribe un color como #2563eb.')
+    hexInput.reportValidity()
+    hexInput.setCustomValidity('')
+    hexInput.value = colorPicker.value
+    return
+  }
+  applyPanelColor(value)
+})
+for (const swatch of swatches) {
+  swatch.style.setProperty('--swatch', swatch.dataset.panelColor)
+  swatch.addEventListener('click', () => applyPanelColor(swatch.dataset.panelColor))
+}
+$('reset-panel-color').addEventListener('click', () => applyPanelColor(''))
+document.addEventListener('pointerdown', event => {
+  const palette = $('color-palette')
+  if (palette.open && !palette.contains(event.target)) palette.open = false
+})
+$('color-palette').addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return
+  $('color-palette').open = false
+  $('color-palette').querySelector('summary').focus()
+})
+
 async function request(path, body) {
   const headers = token ? { Authorization: 'Bearer ' + token } : {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
