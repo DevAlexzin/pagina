@@ -106,7 +106,6 @@ function renderState() {
     ? (state === 'expired' ? 'Venció el ' : 'Se apaga el ') + expirationFormat.format(profile.expiresAt)
     : ''
   $('profile-fields').disabled = active
-  $('command-styles-locked').hidden = !active
   $('request-code').disabled = !profile || active
   $('reset-session').hidden = !profile?.phone || active
   $('phone').disabled = active
@@ -144,13 +143,15 @@ function scheduleRefresh() {
 
 const originalReply = '{respuesta}'
 
-function addCommandStyle({ command = '', template = '' } = {}) {
+function addCommandStyle({ command = '', template = '', find = '', replace = '' } = {}) {
   const row = $('command-style-row').content.firstElementChild.cloneNode(true)
   const commandInput = row.querySelector('.command-name')
   const templateInput = row.querySelector('textarea')
   const preview = row.querySelector('.command-style-preview p')
   commandInput.value = command ? '.' + command : ''
   templateInput.value = template
+  row.querySelector('[data-find]').value = find
+  row.querySelector('[data-replace]').value = replace
 
   function renderPreview() {
     preview.replaceChildren()
@@ -192,13 +193,114 @@ function addCommandStyle({ command = '', template = '' } = {}) {
   return commandInput
 }
 
-$('add-command-style').addEventListener('click', () => {
-  if ($('command-styles').childElementCount < 100) addCommandStyle().focus()
+let commandCatalog = []
+let commandLoad = 0
+
+function openCommandStyle(command = '') {
+  if ($('command-fields').disabled) return
+  const existing = [...$('command-styles').querySelectorAll('.command-name')]
+    .find(input => input.value.trim().toLowerCase() === '.' + command)
+  if (command && existing) {
+    existing.closest('.command-style-row').querySelector('textarea').focus()
+    return
+  }
+  if ($('command-styles').childElementCount < 100) addCommandStyle({ command }).focus()
+}
+
+function searchWords(value) {
+  return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').match(/[a-z0-9]+/g) || []
+}
+
+function renderCommandResults() {
+  const results = $('command-results')
+  results.replaceChildren()
+  const ignored = new Set(['quiero', 'como', 'para', 'el', 'la', 'un', 'una', 'de', 'mi', 'que', 'comando', 'buscar'])
+  const words = searchWords($('command-search').value).filter(word => !ignored.has(word))
+  const matches = commandCatalog.map(item => {
+    const haystack = searchWords(item.command + ' ' + item.description)
+    const score = words.reduce((total, word) => total + (item.command === word ? 5 :
+      haystack.some(term => term.startsWith(word) || word.startsWith(term) && term.length >= 4) ? 1 : 0), 0)
+    return { ...item, score }
+  }).filter(item => !words.length || item.score).sort((a, b) => b.score - a.score)
+  for (const item of matches.slice(0, 24)) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'secondary'
+    button.textContent = '.' + item.command
+    button.title = item.description
+    button.addEventListener('click', () => openCommandStyle(item.command))
+    results.append(button)
+  }
+  if (matches.length > 24 || !matches.length) {
+    const hint = document.createElement('small')
+    hint.textContent = matches.length ? `24 de ${matches.length} resultados. Escribe más para acotar.` : 'Sin coincidencias. Si conoces el nombre, usa «Editar por nombre».'
+    results.append(hint)
+  }
+}
+
+async function loadCommandBot() {
+  const version = ++commandLoad
+  const id = $('command-bot').value
+  $('command-fields').disabled = true
+  $('add-command-style').disabled = true
+  $('command-styles').replaceChildren()
+  if (!id) return
+  try {
+    const bot = await request('/' + id)
+    if (version !== commandLoad) return
+    for (const style of bot.commandStyles || []) addCommandStyle(style)
+    $('command-fields').disabled = false
+    $('add-command-style').disabled = false
+    status('commands-status')
+  } catch (error) {
+    if (version === commandLoad) status('commands-status', error.message, true)
+  }
+}
+
+async function showCommands(version) {
+  const select = $('command-bot')
+  commandCatalog = []
+  $('command-results').replaceChildren()
+  status('commands-status')
+  select.replaceChildren(new Option('Elige un bot', ''))
+  await loadCommandBot()
+  const bots = await request('')
+  if (version !== selection) return
+  for (const bot of bots) select.add(new Option(bot.name, bot.id))
+  if (bots.length === 1) {
+    select.value = bots[0].id
+    await loadCommandBot()
+  }
+  if (!bots.length) status('commands-status', 'Crea un bot para poder personalizar sus comandos.')
+  const catalog = await request('/commands')
+  if (version !== selection) return
+  commandCatalog = catalog
+  renderCommandResults()
+}
+
+$('command-search').addEventListener('input', renderCommandResults)
+$('command-bot').addEventListener('change', loadCommandBot)
+$('add-command-style').addEventListener('click', () => openCommandStyle())
+$('command-form').addEventListener('submit', async event => {
+  event.preventDefault()
+  const id = $('command-bot').value
+  const version = commandLoad
+  $('save-command-styles').disabled = true
+  try {
+    const commandStyles = [...$('command-styles').children].map(row => ({
+      command: row.querySelector('.command-name').value.trim().replace(/^\./, '').toLowerCase(),
+      template: row.querySelector('textarea').value.trim() || originalReply,
+      find: row.querySelector('[data-find]').value,
+      replace: row.querySelector('[data-replace]').value
+    }))
+    await request('/' + id + '/commands', { commandStyles })
+    if (version === commandLoad) status('commands-status', 'Cambios guardados. Vuelve a iniciar el bot para aplicarlos.')
+  } catch (error) {
+    if (version === commandLoad) status('commands-status', error.message, true)
+  } finally { $('save-command-styles').disabled = false }
 })
 
 function showProfile(next) {
-  $('command-styles').replaceChildren()
-  for (const style of next?.commandStyles || []) addCommandStyle(style)
   profile = next
   $('name').value = next?.name || ''
   $('owner').value = next?.owner || ''
@@ -448,6 +550,8 @@ for (const button of document.querySelectorAll('[data-view]')) {
     try {
       if (id === 'users-view') {
         await refreshUsers()
+      } else if (id === 'commands-view') {
+        await showCommands(version)
       } else if (id === 'account-view') {
         const { account } = await request('/account')
         if (version !== selection) return
@@ -456,7 +560,7 @@ for (const button of document.querySelectorAll('[data-view]')) {
         if (version === selection) status('account-status')
       }
     } catch (error) {
-      if (version === selection) status(id === 'users-view' ? 'user-status' : 'account-status', error.message, true)
+      if (version === selection) status(id === 'commands-view' ? 'commands-status' : id === 'users-view' ? 'user-status' : 'account-status', error.message, true)
     }
   })
 }
@@ -491,10 +595,6 @@ $('profile').addEventListener('submit', async event => {
   try {
     const next = await request(profile ? '/' + profile.id : '', {
       name: $('name').value, owner: $('owner').value, channel: $('channel').value, photo,
-      commandStyles: [...$('command-styles').children].map(row => ({
-        command: row.querySelector('input').value.trim().replace(/^\./, '').toLowerCase(),
-        template: row.querySelector('textarea').value
-      })),
       durationMinutes: $('duration').value === '' ? null : Number($('duration').value) * Number($('duration-unit').value)
     })
     if (version === selection) {

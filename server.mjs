@@ -5,7 +5,7 @@ import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/p
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openAccounts } from './accounts.mjs'
-import { prepareRuntime } from './runtime.mjs'
+import { listCommands, prepareRuntime } from './runtime.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const data = resolve(process.env.DATA_DIR || join(root, 'data'))
@@ -305,6 +305,24 @@ async function readBody(req) {
   } catch { throw fault(400, 'Contenido inválido.') }
 }
 
+function validateCommandStyles(commandStyles) {
+  if (!Array.isArray(commandStyles) || commandStyles.length > 100) throw fault(400, 'Puedes personalizar hasta 100 comandos.')
+  const commands = new Set()
+  for (const item of commandStyles) {
+    if (!item || typeof item.command !== 'string' || !/^[\p{L}\p{N}_-]{1,40}$/u.test(item.command) ||
+        item.command !== item.command.toLowerCase() || commands.has(item.command) ||
+        typeof item.template !== 'string' || !item.template.trim() || item.template.length > 1000 ||
+        (item.find !== undefined && (typeof item.find !== 'string' || item.find.length > 120)) ||
+        (item.replace !== undefined && (typeof item.replace !== 'string' || item.replace.length > 120))) {
+      throw fault(400, 'Usa nombres de comando distintos y textos de hasta 1000 caracteres.')
+    }
+    commands.add(item.command)
+  }
+  return commandStyles.map(({ command, template, find, replace }) => ({
+    command, template, ...(find && { find, replace: replace ?? '' })
+  }))
+}
+
 async function api(req, res, path) {
   if (req.method === 'POST' && path === '/api/bots/login') {
     const body = await readBody(req)
@@ -331,7 +349,14 @@ async function api(req, res, path) {
     }
   }
   if (req.method === 'GET' && path === '/api/bots') return json(res, 200, [...bots.values()].filter(canAccess).map(bot => view(bot, false)))
-  const match = /^\/api\/bots\/([a-f0-9-]{36})(?:\/(pair|channel|stop|delete))?$/.exec(path)
+  if (req.method === 'GET' && path === '/api/bots/commands') {
+    try { return json(res, 200, await listCommands(source)) }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error
+      throw fault(503, 'Princess2 no está disponible para cargar el buscador.')
+    }
+  }
+  const match = /^\/api\/bots\/([a-f0-9-]{36})(?:\/(pair|channel|stop|delete|commands))?$/.exec(path)
   const bot = match && bots.get(match[1])
   if (bot && !canAccess(bot)) throw fault(404, 'Bot no encontrado.')
   if (req.method === 'GET' && bot && !match[2]) return json(res, 200, view(bot))
@@ -347,6 +372,10 @@ async function api(req, res, path) {
       throw fault(409, 'Alcanzaste el límite de bots de tu cuenta.')
     }
     if (bot && bots.get(id) !== bot) throw fault(404, 'El bot ya no existe.')
+    if (bot && match[2] === 'commands') {
+      await save(bot, { ...bot.profile, commandStyles: validateCommandStyles(body.commandStyles) })
+      return json(res, 200, view(bot))
+    }
     if (bot && match[2] === 'delete') {
       await save(bot, { ...bot.profile, enabled: false })
       await stopWorker(bot)
@@ -397,17 +426,6 @@ async function api(req, res, path) {
     if (!name || name.length > 60 || /[\u0000-\u001f\u007f,;\\]/.test(name)) throw fault(400, 'Escribe un nombre de entre 1 y 60 caracteres, sin saltos de línea ni separadores de vCard.')
     const channel = channelUrl(body.channel)
     const durationMinutes = duration(body.durationMinutes === undefined ? bot?.profile.durationMinutes : body.durationMinutes)
-    const commandStyles = body.commandStyles === undefined ? bot?.profile.commandStyles ?? [] : body.commandStyles
-    if (!Array.isArray(commandStyles) || commandStyles.length > 100) throw fault(400, 'Puedes personalizar hasta 100 comandos.')
-    const commands = new Set()
-    for (const item of commandStyles) {
-      if (!item || typeof item.command !== 'string' || !/^[\p{L}\p{N}_-]{1,40}$/u.test(item.command) ||
-          item.command !== item.command.toLowerCase() || commands.has(item.command) ||
-          typeof item.template !== 'string' || !item.template.trim() || item.template.length > 1000) {
-        throw fault(400, 'Usa nombres de comando distintos y textos de hasta 1000 caracteres.')
-      }
-      commands.add(item.command)
-    }
     const entry = bot ?? { state: 'offline', code: '', error: '' }
     const previousDuration = bot?.profile.durationMinutes ?? null
     await save(entry, {
@@ -415,7 +433,7 @@ async function api(req, res, path) {
       account: bot?.profile.account ?? account?.username ?? null,
       channelId: channel === bot?.profile.channel ? bot.profile.channelId : '',
       phone: bot?.profile.phone || '', enabled: false, durationMinutes,
-      commandStyles: commandStyles.map(({ command, template }) => ({ command, template })), joinClientGroup: bot?.profile.joinClientGroup === true
+      commandStyles: body.commandStyles === undefined ? bot?.profile.commandStyles ?? [] : validateCommandStyles(body.commandStyles), joinClientGroup: bot?.profile.joinClientGroup === true
     })
     if (bot && previousDuration !== durationMinutes) {
       await bot.deadlineWrite

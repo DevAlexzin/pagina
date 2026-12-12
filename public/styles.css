@@ -217,3 +217,9 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
   color: inherit;
   font: inherit;
 }
+
+#commands-view { max-width: 54rem; margin-inline: auto; }
+#command-bot { width: 100%; }
+.command-results { display: flex; flex-wrap: wrap; gap: .45rem; margin-block: .8rem; }
+.command-results small { flex-basis: 100%; }
+#command-form { margin-top: 1rem; }

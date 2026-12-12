@@ -20,6 +20,7 @@
       <button type="button" data-view="active-view">Bots activos</button>
       <button type="button" data-view="bots-view">Todos mis bots</button>
       <button type="button" data-view="editor-view" id="new-bot">Crear bot</button>
+      <button type="button" data-view="commands-view">Comandos</button>
       <button type="button" data-view="account-view">Mi perfil</button>
       <button type="button" data-view="users-view" id="users-nav" hidden>Usuarios y planes</button>
       <button type="button" id="logout">Cerrar sesión</button>
@@ -40,6 +41,22 @@
       </form>
     </section>
     <div id="dashboard" hidden>
+      <section class="card" id="commands-view" data-panel-view hidden aria-labelledby="commands-title">
+        <h1 id="commands-title" tabindex="-1">Comandos</h1>
+        <label for="command-bot">Bot</label>
+        <select id="command-bot"></select>
+        <label for="command-search">Buscar comando</label>
+        <input type="search" id="command-search" placeholder="Ej. perfil, registrar usuario o descargar video">
+        <div id="command-results" class="command-results"></div>
+        <button type="button" class="secondary" id="add-command-style">Editar por nombre</button>
+        <form id="command-form">
+          <fieldset id="command-fields" disabled>
+            <div id="command-styles"></div>
+            <button class="primary" id="save-command-styles">Guardar comandos</button>
+          </fieldset>
+        </form>
+        <p id="commands-status" class="status" role="status"></p>
+      </section>
       <section class="card users-card" id="users-view" data-panel-view hidden aria-labelledby="users-title">
         <h1 id="users-title" tabindex="-1">Usuarios y planes</h1>
         <p id="users-empty" hidden>Aún no has creado usuarios.</p>
@@ -119,13 +136,6 @@
                 </select>
               </div>
               <small class="field-note" id="duration-help">El tiempo empieza cuando el bot se conecta.</small>
-              <details class="command-styles">
-                <summary>Personalizar comandos</summary>
-                <p class="status">Elige qué comando cambiar y escribe cómo quieres que responda.</p>
-                <p class="status" id="command-styles-locked" hidden>Pulsa «Editar perfil» para habilitar los cambios.</p>
-                <div id="command-styles"></div>
-                <button type="button" class="secondary" id="add-command-style">+ Añadir comando</button>
-              </details>
               <button class="primary" id="save">Guardar perfil</button>
             </fieldset>
           </form>
@@ -169,9 +179,14 @@
           <input class="command-name" placeholder="Ej. .menu" maxlength="41" required>
         </label>
         <label>Mensaje personalizado
-          <textarea placeholder="Ej. 🎈 *Bienvenido al menú*" maxlength="1000" required></textarea>
+          <textarea placeholder="Ej. 🎈 *Bienvenido al menú*" maxlength="1000"></textarea>
         </label>
-        <small>Usa *negrita*, _cursiva_ y emojis.</small>
+        <small>Para editar un diseño completo, ejecuta el comando en WhatsApp y pega aquí la respuesta que te envíe el bot. Para conservar los datos que cambian en cada respuesta, usa «Reemplazar texto o emojis del original».</small>
+        <details>
+          <summary>Reemplazar texto o emojis del original</summary>
+          <label>Texto o emoji original<input data-find maxlength="120" placeholder="Ej. ❄️"></label>
+          <label>Reemplazar por<input data-replace maxlength="120" placeholder="Ej. 🐷"></label>
+        </details>
         <div class="command-style-actions">
           <button type="button" class="secondary" data-insert-original>Insertar respuesta original</button>
           <button type="button" class="link-button" data-remove-style>Quitar personalización</button>

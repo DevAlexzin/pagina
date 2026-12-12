@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, writeFile, symlink } from 'node:fs/promises'
+import { cp, mkdir, readFile, readdir, writeFile, symlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
 const excluded = new Set([
@@ -26,11 +26,11 @@ export async function prepareRuntime(source, target, profile) {
     await writeFile(handler, `import { AsyncLocalStorage as PanelReplyContext } from 'node:async_hooks'
 const panelReplyContext = new PanelReplyContext()
 const panelReplySockets = new WeakSet()
-const panelCommandStyles = new Map(${JSON.stringify(profile.commandStyles.map(({ command, template }) => [command, template]))})
+const panelCommandStyles = new Map(${JSON.stringify(profile.commandStyles.map(style => [style.command, style]))})
 
 async function panelCommandReply(socket, chat, command, run) {
-  const template = panelCommandStyles.get(command)
-  if (!template) return run()
+  const style = panelCommandStyles.get(command)
+  if (!style) return run()
   if (!panelReplySockets.has(socket)) {
     const sendMessage = socket.sendMessage
     socket.sendMessage = function (jid, content, ...options) {
@@ -38,7 +38,9 @@ async function panelCommandReply(socket, chat, command, run) {
       if (context?.chat === jid && content) {
         const field = typeof content.text === 'string' ? 'text' : typeof content.caption === 'string' ? 'caption' : null
         if (field && content[field]) {
-          const formatted = context.template.replaceAll('{respuesta}', () => content[field])
+          const { template, find, replace } = context.style
+          const original = find ? content[field].replaceAll(find, () => replace ?? '') : content[field]
+          const formatted = template.replaceAll('{respuesta}', () => original)
           content = { ...content, [field]: formatted }
         }
       }
@@ -46,7 +48,7 @@ async function panelCommandReply(socket, chat, command, run) {
     }
     panelReplySockets.add(socket)
   }
-  return panelReplyContext.run({ chat, template }, run)
+  return panelReplyContext.run({ chat, style }, run)
 }
 
 ` + instrumented)
@@ -146,4 +148,24 @@ export default handler
 }
 `)
   await writeFile(join(target, 'settings.js'), settings + 'global.panelChannelId = ' + JSON.stringify(profile.channelId || '') + '\n')
+}
+
+export async function listCommands(source) {
+  const directory = join(source, 'plugins')
+  const files = await readdir(directory)
+  const entries = await Promise.all(files.filter(name => name.endsWith('.js') && !excluded.has(name)).map(async file => {
+    const code = await readFile(join(directory, file), 'utf8')
+    const declaration = code.match(/\.command\s*=\s*(\[[^\]]*\]|\/[^\n]+\/\w*|'[^']+'|"[^"]+")/)?.[1] || ''
+    const names = declaration.startsWith('/')
+      ? declaration.slice(1, declaration.lastIndexOf('/')).replace(/^[\^($]+|[)$]+$/g, '').split('|')
+      : [...declaration.matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1])
+    const help = code.match(/\.help\s*=\s*(\[[^\]]*\]|'[^']+'|"[^"]+")/)?.[1] || ''
+    const tags = code.match(/\.tags\s*=\s*(\[[^\]]*\]|'[^']+'|"[^"]+")/)?.[1] || ''
+    const metadata = [...(help + tags).matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1]).join(' ')
+    return names.filter(name => /^[\p{L}\p{N}_-]{1,40}$/u.test(name)).map(command => ({
+      command: command.toLowerCase(),
+      description: [file.slice(0, -3).replaceAll('-', ' '), metadata, ...names.filter(name => name !== command)].join(' ').trim()
+    }))
+  }))
+  return [...new Map(entries.flat().map(entry => [entry.command, entry])).values()].sort((a, b) => a.command.localeCompare(b.command))
 }
