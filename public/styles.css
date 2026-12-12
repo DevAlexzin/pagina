@@ -92,7 +92,10 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
 .code-panel { margin-top: 1.15rem; padding: .85rem; border: 1px solid #d0e5d8; border-radius: .75rem; background: #eff9f3; }
 .code-panel p { margin: 0; font-size: .82rem; }
 .code { display: block; margin: .55rem 0; font: bold clamp(1.55rem, 5vw, 2.15rem) ui-monospace, monospace; letter-spacing: .04em; }
-#stop { margin-top: .7rem; }
+#stop, #restart-bot {
+  flex: 0 1 8rem;
+  min-height: 2.65rem;
+}
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
 @media (max-width: 640px) {
   .page-heading { align-items: start; }
