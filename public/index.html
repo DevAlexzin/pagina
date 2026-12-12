@@ -121,9 +121,10 @@
               <small class="field-note" id="duration-help">El tiempo empieza cuando el bot se conecta.</small>
               <details class="command-styles">
                 <summary>Personalizar comandos</summary>
-                <p class="status">Escribe el comando sin el punto, por ejemplo «menu». Usa *negrita*, _cursiva_ y emojis. Pon {respuesta} donde quieras conservar el texto original. Se aplica al texto y a los pies de foto o video.</p>
+                <p class="status">Elige qué comando cambiar y escribe cómo quieres que responda.</p>
+                <p class="status" id="command-styles-locked" hidden>Pulsa «Editar perfil» para habilitar los cambios.</p>
                 <div id="command-styles"></div>
-                <button type="button" class="secondary" id="add-command-style">Añadir comando</button>
+                <button type="button" class="secondary" id="add-command-style">+ Añadir comando</button>
               </details>
               <button class="primary" id="save">Guardar perfil</button>
             </fieldset>
@@ -162,6 +163,25 @@
         </div>
       </section>
     </div>
+    <template id="command-style-row">
+      <div class="command-style-row">
+        <label>Comando de WhatsApp
+          <input class="command-name" placeholder="Ej. .menu" maxlength="41" required>
+        </label>
+        <label>Mensaje personalizado
+          <textarea placeholder="Ej. 🎈 *Bienvenido al menú*" maxlength="1000" required></textarea>
+        </label>
+        <small>Usa *negrita*, _cursiva_ y emojis.</small>
+        <div class="command-style-actions">
+          <button type="button" class="secondary" data-insert-original>Insertar respuesta original</button>
+          <button type="button" class="link-button" data-remove-style>Quitar personalización</button>
+        </div>
+        <div class="command-style-preview">
+          <small>Vista previa del texto</small>
+          <p></p>
+        </div>
+      </div>
+    </template>
   </main>
 </body>
 </html>

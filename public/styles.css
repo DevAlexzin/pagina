@@ -191,9 +191,23 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
 
 .command-styles { margin-block: 1rem; }
 .command-styles summary { cursor: pointer; font-weight: 700; }
-#command-styles > div { display: grid; gap: .5rem; margin-block: .8rem; }
+.command-style-row {
+  display: grid;
+  gap: .55rem;
+  margin-block: .85rem;
+  padding: .85rem;
+  border: 1px solid var(--edge);
+  border-radius: .65rem;
+}
+.command-style-row label { margin-top: 0; }
+.command-style-actions { display: flex; flex-wrap: wrap; gap: .45rem .8rem; }
+.command-style-preview { padding: .7rem; border-radius: .55rem; background: var(--mint); }
+.command-style-preview p { margin: .3rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.command-preview-original { font-style: italic; color: var(--muted); }
 #command-styles textarea {
   width: 100%;
+  display: block;
+  margin-top: .38rem;
   min-height: 5rem;
   resize: vertical;
   padding: .7rem;
@@ -203,4 +217,3 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
   color: inherit;
   font: inherit;
 }
-#command-styles button { justify-self: start; }

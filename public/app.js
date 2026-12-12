@@ -106,6 +106,7 @@ function renderState() {
     ? (state === 'expired' ? 'Venció el ' : 'Se apaga el ') + expirationFormat.format(profile.expiresAt)
     : ''
   $('profile-fields').disabled = active
+  $('command-styles-locked').hidden = !active
   $('request-code').disabled = !profile || active
   $('reset-session').hidden = !profile?.phone || active
   $('phone').disabled = active
@@ -141,31 +142,58 @@ function scheduleRefresh() {
   }, 1700)
 }
 
+const originalReply = '{respuesta}'
+
 function addCommandStyle({ command = '', template = '' } = {}) {
-  const row = document.createElement('div')
-  const commandInput = document.createElement('input')
-  const templateInput = document.createElement('textarea')
-  const remove = document.createElement('button')
-  commandInput.setAttribute('aria-label', 'Comando')
-  commandInput.placeholder = 'Ej. menu'
-  commandInput.maxLength = 41
-  commandInput.required = true
-  commandInput.value = command
-  templateInput.setAttribute('aria-label', 'Texto de respuesta')
-  templateInput.placeholder = '✨ {respuesta}'
-  templateInput.maxLength = 1000
-  templateInput.required = true
+  const row = $('command-style-row').content.firstElementChild.cloneNode(true)
+  const commandInput = row.querySelector('.command-name')
+  const templateInput = row.querySelector('textarea')
+  const preview = row.querySelector('.command-style-preview p')
+  commandInput.value = command ? '.' + command : ''
   templateInput.value = template
-  remove.type = 'button'
-  remove.className = 'secondary'
-  remove.textContent = 'Restaurar respuesta original'
-  remove.addEventListener('click', () => row.remove())
-  row.append(commandInput, templateInput, remove)
+
+  function renderPreview() {
+    preview.replaceChildren()
+    const text = templateInput.value || 'Tu mensaje aparecerá aquí.'
+    for (const part of text.split(/(\{respuesta\}|\*[^*\n]+\*|_[^_\n]+_)/g)) {
+      if (part === originalReply) {
+        const original = document.createElement('span')
+        original.textContent = 'Respuesta original del bot'
+        original.className = 'command-preview-original'
+        preview.append(original)
+      } else if (part.length > 2 && (part.startsWith('*') && part.endsWith('*') || part.startsWith('_') && part.endsWith('_'))) {
+        const format = document.createElement(part.startsWith('*') ? 'strong' : 'em')
+        format.textContent = part.slice(1, -1)
+        preview.append(format)
+      } else {
+        preview.append(part)
+      }
+    }
+  }
+
+  templateInput.addEventListener('input', renderPreview)
+  row.querySelector('[data-insert-original]').addEventListener('click', () => {
+    const { selectionStart, selectionEnd, value, maxLength } = templateInput
+    const separator = selectionStart && value[selectionStart - 1] !== '\n' ? '\n' : ''
+    const insertion = separator + originalReply
+    if (value.length - (selectionEnd - selectionStart) + insertion.length > maxLength) {
+      templateInput.setCustomValidity('Deja espacio para insertar la respuesta original.')
+      templateInput.reportValidity()
+      templateInput.setCustomValidity('')
+      return
+    }
+    templateInput.setRangeText(insertion, selectionStart, selectionEnd, 'end')
+    templateInput.focus()
+    renderPreview()
+  })
+  row.querySelector('[data-remove-style]').addEventListener('click', () => row.remove())
+  renderPreview()
   $('command-styles').append(row)
+  return commandInput
 }
 
 $('add-command-style').addEventListener('click', () => {
-  if ($('command-styles').childElementCount < 100) addCommandStyle()
+  if ($('command-styles').childElementCount < 100) addCommandStyle().focus()
 })
 
 function showProfile(next) {
