@@ -141,7 +141,36 @@ function scheduleRefresh() {
   }, 1700)
 }
 
+function addCommandStyle({ command = '', template = '' } = {}) {
+  const row = document.createElement('div')
+  const commandInput = document.createElement('input')
+  const templateInput = document.createElement('textarea')
+  const remove = document.createElement('button')
+  commandInput.setAttribute('aria-label', 'Comando')
+  commandInput.placeholder = 'Ej. menu'
+  commandInput.maxLength = 41
+  commandInput.required = true
+  commandInput.value = command
+  templateInput.setAttribute('aria-label', 'Texto de respuesta')
+  templateInput.placeholder = '✨ {respuesta}'
+  templateInput.maxLength = 1000
+  templateInput.required = true
+  templateInput.value = template
+  remove.type = 'button'
+  remove.className = 'secondary'
+  remove.textContent = 'Restaurar respuesta original'
+  remove.addEventListener('click', () => row.remove())
+  row.append(commandInput, templateInput, remove)
+  $('command-styles').append(row)
+}
+
+$('add-command-style').addEventListener('click', () => {
+  if ($('command-styles').childElementCount < 100) addCommandStyle()
+})
+
 function showProfile(next) {
+  $('command-styles').replaceChildren()
+  for (const style of next?.commandStyles || []) addCommandStyle(style)
   profile = next
   $('name').value = next?.name || ''
   $('owner').value = next?.owner || ''
@@ -434,6 +463,10 @@ $('profile').addEventListener('submit', async event => {
   try {
     const next = await request(profile ? '/' + profile.id : '', {
       name: $('name').value, owner: $('owner').value, channel: $('channel').value, photo,
+      commandStyles: [...$('command-styles').children].map(row => ({
+        command: row.querySelector('input').value.trim().replace(/^\./, '').toLowerCase(),
+        template: row.querySelector('textarea').value
+      })),
       durationMinutes: $('duration').value === '' ? null : Number($('duration').value) * Number($('duration-unit').value)
     })
     if (version === selection) {

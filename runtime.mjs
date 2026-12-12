@@ -18,6 +18,39 @@ export async function prepareRuntime(source, target, profile) {
   for (const name of ['package.json', 'lib', 'plugins', 'handler.js', 'storage/img']) {
     await cp(join(source, name), join(target, name), { recursive: true, filter: path => !excluded.has(basename(path)) })
   }
+  if (profile.commandStyles?.length) {
+    const handler = join(target, 'handler.js')
+    const original = await readFile(handler, 'utf8')
+    const instrumented = replaceRequired(original, 'await plugin.call(this, m, extra)',
+      'await panelCommandReply(this, m.chat, command, () => plugin.call(this, m, extra))')
+    await writeFile(handler, `import { AsyncLocalStorage as PanelReplyContext } from 'node:async_hooks'
+const panelReplyContext = new PanelReplyContext()
+const panelReplySockets = new WeakSet()
+const panelCommandStyles = new Map(${JSON.stringify(profile.commandStyles.map(({ command, template }) => [command, template]))})
+
+async function panelCommandReply(socket, chat, command, run) {
+  const template = panelCommandStyles.get(command)
+  if (!template) return run()
+  if (!panelReplySockets.has(socket)) {
+    const sendMessage = socket.sendMessage
+    socket.sendMessage = function (jid, content, ...options) {
+      const context = panelReplyContext.getStore()
+      if (context?.chat === jid && content) {
+        const field = typeof content.text === 'string' ? 'text' : typeof content.caption === 'string' ? 'caption' : null
+        if (field && content[field]) {
+          const formatted = context.template.replaceAll('{respuesta}', () => content[field])
+          content = { ...content, [field]: formatted }
+        }
+      }
+      return sendMessage.call(this, jid, content, ...options)
+    }
+    panelReplySockets.add(socket)
+  }
+  return panelReplyContext.run({ chat, template }, run)
+}
+
+` + instrumented)
+  }
   await symlink(join(source, 'node_modules'), join(target, 'node_modules'), 'dir').catch(error => {
     if (error.code !== 'EEXIST') throw error
   })

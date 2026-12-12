@@ -159,8 +159,8 @@ async function stopWorker(bot) {
 }
 
 function view(bot, showPhoto = true) {
-  const { photo, enabled, ...profile } = bot.profile
-  return { ...profile, ...(showPhoto ? { photo } : {}), state: expired(bot) ? 'expired' : bot.state, code: bot.code, error: bot.error,
+  const { photo, enabled, commandStyles, ...profile } = bot.profile
+  return { ...profile, ...(showPhoto ? { photo, commandStyles } : {}), state: expired(bot) ? 'expired' : bot.state, code: bot.code, error: bot.error,
     durationMinutes: profile.durationMinutes ?? null, expiresAt: bot.expiresAt ?? null, groupJoinStatus: bot.groupJoinStatus ?? null }
 }
 
@@ -397,13 +397,25 @@ async function api(req, res, path) {
     if (!name || name.length > 60 || /[\u0000-\u001f\u007f,;\\]/.test(name)) throw fault(400, 'Escribe un nombre de entre 1 y 60 caracteres, sin saltos de línea ni separadores de vCard.')
     const channel = channelUrl(body.channel)
     const durationMinutes = duration(body.durationMinutes === undefined ? bot?.profile.durationMinutes : body.durationMinutes)
+    const commandStyles = body.commandStyles === undefined ? bot?.profile.commandStyles ?? [] : body.commandStyles
+    if (!Array.isArray(commandStyles) || commandStyles.length > 100) throw fault(400, 'Puedes personalizar hasta 100 comandos.')
+    const commands = new Set()
+    for (const item of commandStyles) {
+      if (!item || typeof item.command !== 'string' || !/^[\p{L}\p{N}_-]{1,40}$/u.test(item.command) ||
+          item.command !== item.command.toLowerCase() || commands.has(item.command) ||
+          typeof item.template !== 'string' || !item.template.trim() || item.template.length > 1000) {
+        throw fault(400, 'Usa nombres de comando distintos y textos de hasta 1000 caracteres.')
+      }
+      commands.add(item.command)
+    }
     const entry = bot ?? { state: 'offline', code: '', error: '' }
     const previousDuration = bot?.profile.durationMinutes ?? null
     await save(entry, {
       id, name, owner: phone(body.owner), photo: photoData(body.photo), channel,
       account: bot?.profile.account ?? account?.username ?? null,
       channelId: channel === bot?.profile.channel ? bot.profile.channelId : '',
-      phone: bot?.profile.phone || '', enabled: false, durationMinutes, joinClientGroup: bot?.profile.joinClientGroup === true
+      phone: bot?.profile.phone || '', enabled: false, durationMinutes,
+      commandStyles: commandStyles.map(({ command, template }) => ({ command, template })), joinClientGroup: bot?.profile.joinClientGroup === true
     })
     if (bot && previousDuration !== durationMinutes) {
       await bot.deadlineWrite

@@ -188,3 +188,19 @@ label small { padding-left: .25rem; font-weight: 450; color: var(--muted); }
 [data-theme="dark"] .status[data-error="true"],
 [data-theme="dark"] .danger { color: #ffb3b6; }
 [data-theme="dark"] .code-panel { background: #20382b; border-color: #4b6557; }
+
+.command-styles { margin-block: 1rem; }
+.command-styles summary { cursor: pointer; font-weight: 700; }
+#command-styles > div { display: grid; gap: .5rem; margin-block: .8rem; }
+#command-styles textarea {
+  width: 100%;
+  min-height: 5rem;
+  resize: vertical;
+  padding: .7rem;
+  border: 1px solid currentColor;
+  border-radius: .55rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+#command-styles button { justify-self: start; }
