@@ -128,6 +128,16 @@ async function readDeadline(id) {
   }
 }
 
+function record(bot, event) {
+  bot.history = [{ at: Date.now(), event }, ...(bot.history ?? [])].slice(0, 30)
+  const path = join(data, bot.profile.id, 'history.json')
+  const contents = JSON.stringify(bot.history)
+  bot.historyWrite = Promise.resolve(bot.historyWrite).then(async () => {
+    await writeFile(path + '.tmp', contents, { mode: 0o600 })
+    await rename(path + '.tmp', path)
+  }).catch(error => console.warn('No se pudo guardar el historial:', error.code))
+}
+
 function expired(bot) {
   return bot.expiresAt != null && bot.expiresAt <= Date.now()
 }
@@ -138,6 +148,7 @@ function scheduleExpiration(bot, worker) {
   if (expired(bot)) {
     bot.code = ''
     bot.error = 'Terminó el tiempo de conexión del bot.'
+    record(bot, bot.error)
     worker.kill()
     return
   }
@@ -155,12 +166,12 @@ async function stopWorker(bot) {
       worker.kill()
     })
   }
-  await Promise.all([bot.deadlineWrite, bot.revocationWrite])
+  await Promise.all([bot.deadlineWrite, bot.revocationWrite, bot.historyWrite])
 }
 
 function view(bot, showPhoto = true) {
   const { photo, enabled, commandStyles, ...profile } = bot.profile
-  return { ...profile, ...(showPhoto ? { photo, commandStyles } : {}), state: expired(bot) ? 'expired' : bot.state, code: bot.code, error: bot.error,
+  return { ...profile, ...(showPhoto ? { photo, commandStyles, history: bot.history ?? [] } : {}), state: expired(bot) ? 'expired' : bot.state, code: bot.code, error: bot.error,
     durationMinutes: profile.durationMinutes ?? null, expiresAt: bot.expiresAt ?? null, groupJoinStatus: bot.groupJoinStatus ?? null }
 }
 
@@ -214,6 +225,7 @@ async function start(bot) {
         bot.code = ''
         bot.error = ''
         bot.state = 'connected'
+        record(bot, 'Conectado a WhatsApp.')
         if (profile.durationMinutes && bot.expiresAt == null) {
           bot.expiresAt = Date.now() + profile.durationMinutes * minute
           const path = deadlinePath(profile.id)
@@ -229,6 +241,8 @@ async function start(bot) {
       case 'closed': {
         const reason = Number.isInteger(message.reason) ? message.reason : null
         console.warn(`[WhatsApp] Bot ${profile.id} desconectado. Código: ${reason ?? 'desconocido'}.`)
+        record(bot, message.loggedOut ? 'WhatsApp cerró la sesión. Requiere vinculación.' :
+          `Conexión interrumpida${reason == null ? '.' : ` (código ${reason}).`}`)
         const issuedCode = bot.state === 'code'
         bot.code = ''
         bot.state = 'connecting'
@@ -265,6 +279,7 @@ async function start(bot) {
     bot.error ||= 'El proceso de WhatsApp se detuvo.'
   }
   worker.once('exit', (code, signal) => {
+    if (code) record(bot, `El proceso se cerró (código ${code}).`)
     if (code || signal) console.warn(`[WhatsApp] Proceso del bot ${profile.id} finalizado: ${signal ?? code}.`)
     reset()
   })
@@ -364,7 +379,18 @@ async function api(req, res, path) {
       throw fault(503, 'Princess2 no está disponible para cargar el buscador.')
     }
   }
-  const match = /^\/api\/bots\/([a-f0-9-]{36})(?:\/(pair|channel|stop|delete|commands))?$/.exec(path)
+  if (req.method === 'GET' && path === '/api/bots/backup') {
+    if (!admin) throw fault(403, 'Solo el administrador puede descargar respaldos.')
+    const backupAccounts = await readFile(join(data, 'accounts.json'), 'utf8').catch(error => {
+      if (error.code !== 'ENOENT') throw error
+      return '[]'
+    })
+    return json(res, 200, {
+      version: 1, createdAt: new Date().toISOString(), accounts: JSON.parse(backupAccounts),
+      profiles: [...bots.values()].map(bot => ({ ...bot.profile, enabled: false, expiresAt: bot.expiresAt ?? null }))
+    })
+  }
+  const match = /^\/api\/bots\/([a-f0-9-]{36})(?:\/(pair|channel|stop|restart|delete|commands))?$/.exec(path)
   const bot = match && bots.get(match[1])
   if (bot && !canAccess(bot)) throw fault(404, 'Bot no encontrado.')
   if (req.method === 'GET' && bot && !match[2]) return json(res, 200, view(bot))
@@ -415,10 +441,26 @@ async function api(req, res, path) {
       await start(bot)
       return json(res, 202, view(bot))
     }
+    if (bot && match[2] === 'restart') {
+      await bot.revocationWrite
+      if (expired(bot)) throw fault(409, 'El plazo del bot venció. Actívalo desde Vincular WhatsApp.')
+      if (!accounts.canRun(bot.profile.account)) throw fault(409, 'La cuenta del cliente ya no está activa.')
+      if (!bot.profile.phone || bot.sessionRevoked || await isRevoked(id) || !await hasSession(id)) {
+        throw fault(409, 'Este bot necesita vincular WhatsApp.')
+      }
+      if (bot.worker && bot.state !== 'connected') throw fault(409, 'Espera a que termine la conexión.')
+      await stopWorker(bot)
+      if (bot.sessionRevoked || await isRevoked(id)) throw fault(409, 'WhatsApp cerró la sesión. Vuelve a vincular el bot.')
+      await save(bot, { ...bot.profile, enabled: true })
+      record(bot, 'Reinicio solicitado desde el panel.')
+      await start(bot)
+      return json(res, 202, view(bot))
+    }
     if (bot && match[2] === 'stop') {
       await save(bot, { ...bot.profile, enabled: false })
       await stopWorker(bot)
       bot.error = ''
+      record(bot, 'Detenido desde el panel.')
       return json(res, 200, view(bot))
     }
     if (bot && match[2] === 'channel') {
@@ -459,6 +501,9 @@ for (const id of await readdir(data)) {
     const profile = JSON.parse(await readFile(join(data, id, 'profile.json'), 'utf8'))
     if (profile.id !== id) continue
     const bot = { profile, state: 'offline', code: '', error: '', expiresAt: await readDeadline(id) }
+    bot.history = await readFile(join(data, id, 'history.json'), 'utf8')
+      .then(text => JSON.parse(text)).catch(() => [])
+    if (!Array.isArray(bot.history)) bot.history = []
     bots.set(id, bot)
     if (accounts.canRun(profile.account) && !expired(bot) && profile.enabled && profile.phone && !await isRevoked(id) && await hasSession(id)) await start(bot).catch(() => { bot.error = 'No se pudo iniciar la sesión guardada.' })
   } catch { console.warn('No se pudo leer un perfil del panel.') }
@@ -468,6 +513,7 @@ function enforceAccountAccess() {
   for (const bot of bots.values()) {
     if (bot.worker && !accounts.canRun(bot.profile.account)) {
       bot.error = 'El acceso del cliente venció o está suspendido.'
+      record(bot, bot.error)
       bot.code = ''
       bot.worker.kill()
     }

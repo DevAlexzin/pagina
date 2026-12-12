@@ -1,0 +1,71 @@
+// Restaura un respaldo del panel en una carpeta nueva y privada.
+import { randomBytes } from 'node:crypto'
+import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
+
+const [backupPath, destinationPath] = process.argv.slice(2)
+if (!backupPath || !destinationPath) {
+  throw new Error('Uso: node scripts/restore-backup.mjs respaldo.json carpeta-nueva')
+}
+const destination = resolve(destinationPath)
+const backup = JSON.parse(await readFile(backupPath, 'utf8'))
+if (backup?.version !== 1 || !Array.isArray(backup.accounts) || !Array.isArray(backup.profiles)) {
+  throw new Error('El archivo no es un respaldo compatible de Panel Princess.')
+}
+
+const users = new Set()
+const accounts = backup.accounts.map(account => {
+  if (typeof account?.username !== 'string' || !/^[a-z0-9][a-z0-9_.-]{2,31}$/.test(account.username) ||
+      account.username === 'admin' || users.has(account.username)) {
+    throw new Error('El respaldo contiene un usuario inválido o duplicado.')
+  }
+  users.add(account.username)
+  if (account.deleted === true) return { username: account.username, deleted: true }
+  const { username, salt, hash, botLimit, expiresAt, suspended } = account
+  if (typeof salt !== 'string' || !/^[a-f0-9]{32}$/.test(salt) || typeof hash !== 'string' || !/^[a-f0-9]{128}$/.test(hash) ||
+      !Number.isSafeInteger(expiresAt) || expiresAt <= 0 || !Number.isInteger(botLimit) || botLimit < 1 || botLimit > 100 ||
+      typeof suspended !== 'boolean') {
+    throw new Error('El respaldo contiene un plan o una credencial inválida.')
+  }
+  return { username, salt, hash, botLimit, expiresAt, suspended, version: randomBytes(16).toString('hex') }
+})
+
+const ids = new Set()
+for (const profile of backup.profiles) {
+  if (typeof profile?.id !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(profile.id) ||
+      ids.has(profile.id) || typeof profile.name !== 'string' || !profile.name.trim() ||
+      (profile.account != null && !users.has(profile.account))) {
+    throw new Error('El respaldo contiene un perfil inválido, duplicado o sin su cuenta.')
+  }
+  ids.add(profile.id)
+}
+
+async function requireNewDestination() {
+  try {
+    await lstat(destination)
+  } catch (error) {
+    if (error.code === 'ENOENT') return
+    throw error
+  }
+  throw new Error('Elige una carpeta que todavía no exista.')
+}
+
+await requireNewDestination()
+const temporary = await mkdtemp(join(dirname(destination), '.princess-restore-'))
+try {
+  const options = { mode: 0o600 }
+  await writeFile(join(temporary, 'accounts.json'), JSON.stringify(accounts), options)
+  for (const { expiresAt, ...profile } of backup.profiles) {
+    const directory = join(temporary, profile.id)
+    await mkdir(directory, { mode: 0o700 })
+    await writeFile(join(directory, 'profile.json'), JSON.stringify({ ...profile, enabled: false }), options)
+    if (Number.isSafeInteger(expiresAt) && expiresAt > 0) {
+      await writeFile(join(directory, 'deadline.json'), String(expiresAt), options)
+    }
+  }
+  await requireNewDestination()
+  await rename(temporary, destination)
+} finally {
+  await rm(temporary, { recursive: true, force: true })
+}
+console.log(`Respaldo restaurado en ${destination}. Configura DATA_DIR con esa ruta.`)

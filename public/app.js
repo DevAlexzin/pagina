@@ -257,6 +257,19 @@ function renderState() {
     failed: 'WhatsApp no pudo completar el ingreso automático al grupo.'
   }[profile?.groupJoinStatus] ?? '')
   $('stop').hidden = !active
+  $('restart-bot').hidden = !profile?.phone || !['offline', 'connected'].includes(state)
+  $('bot-activity').hidden = !profile
+  const history = (profile?.history || []).map(entry => {
+    const item = document.createElement('li')
+    item.textContent = `${expirationFormat.format(entry.at)} · ${entry.event}`
+    return item
+  })
+  if (!history.length) {
+    const empty = document.createElement('li')
+    empty.textContent = 'Aún no hay actividad registrada.'
+    history.push(empty)
+  }
+  $('bot-history').replaceChildren(...history)
   $('pair-code').hidden = !profile?.code
   $('code').textContent = profile?.code || ''
   $('lookup').disabled = !profile?.channel
@@ -296,7 +309,12 @@ function addCommandStyle({ command = '', template = '', find = '', replace = '' 
 
   function renderPreview() {
     preview.replaceChildren()
-    const text = templateInput.value || 'Tu mensaje aparecerá aquí.'
+    const sample = row.querySelector('[data-original-sample]').value
+    const search = row.querySelector('[data-find]').value
+    const replacement = row.querySelector('[data-replace]').value
+    const original = search ? sample.replaceAll(search, () => replacement) : sample
+    const text = sample ? (templateInput.value || originalReply).replaceAll(originalReply, () => original)
+      : templateInput.value || 'Tu mensaje aparecerá aquí.'
     for (const part of text.split(/(\{respuesta\}|\*[^*\n]+\*|_[^_\n]+_)/g)) {
       if (part === originalReply) {
         const original = document.createElement('span')
@@ -314,6 +332,33 @@ function addCommandStyle({ command = '', template = '', find = '', replace = '' 
   }
 
   templateInput.addEventListener('input', renderPreview)
+  for (const input of row.querySelectorAll('[data-original-sample], [data-find], [data-replace]')) {
+    input.addEventListener('input', renderPreview)
+  }
+  const favoriteKey = () => `princess-design:${currentAccount?.username ?? 'admin'}:${commandInput.value.trim().replace(/^\./, '').toLowerCase()}`
+  row.querySelector('[data-favorite-save]').addEventListener('click', () => {
+    if (!commandInput.reportValidity()) return
+    try {
+      localStorage.setItem(favoriteKey(), JSON.stringify({
+        template: templateInput.value,
+        find: row.querySelector('[data-find]').value,
+        replace: row.querySelector('[data-replace]').value
+      }))
+      status('commands-status', 'Diseño favorito guardado en este navegador.')
+    } catch { status('commands-status', 'No se pudo guardar el diseño favorito.', true) }
+  })
+  row.querySelector('[data-favorite-load]').addEventListener('click', () => {
+    if (!commandInput.reportValidity()) return
+    try {
+      const favorite = JSON.parse(localStorage.getItem(favoriteKey()))
+      if (!favorite) return status('commands-status', 'Aún no hay un favorito para este comando.')
+      templateInput.value = favorite.template
+      row.querySelector('[data-find]').value = favorite.find
+      row.querySelector('[data-replace]').value = favorite.replace
+      renderPreview()
+      status('commands-status', 'Favorito cargado. Pulsa «Guardar comandos» para aplicarlo.')
+    } catch { status('commands-status', 'No se pudo cargar el diseño favorito.', true) }
+  })
   row.querySelector('[data-insert-original]').addEventListener('click', () => {
     const { selectionStart, selectionEnd, value, maxLength } = templateInput
     const separator = selectionStart && value[selectionStart - 1] !== '\n' ? '\n' : ''
@@ -523,6 +568,17 @@ async function refreshList() {
   const bots = await request('')
   if (session !== token) return
   botCount = bots.length
+  const soon = timestamp => timestamp != null && timestamp > Date.now() && timestamp - Date.now() <= 3 * 86_400_000
+  const notices = bots.filter(bot => soon(bot.expiresAt))
+    .map(bot => `${bot.name} se apaga el ${expirationFormat.format(bot.expiresAt)}.`)
+  if (soon(currentAccount?.expiresAt)) notices.unshift(`Tu plan vence el ${expirationFormat.format(currentAccount.expiresAt)}.`)
+  const noticeList = $('panel-notices')
+  noticeList.hidden = !notices.length
+  noticeList.replaceChildren(...notices.map(message => {
+    const item = document.createElement('li')
+    item.textContent = message
+    return item
+  }))
   renderAccountSummary()
   const stamp = JSON.stringify(bots.map(({ id, name, state, expiresAt }) => [id, name, state, expiresAt]))
   if (stamp === listStamp) return
@@ -606,19 +662,35 @@ function renderUserAction() {
   $('user-limit').disabled = !withPlan
 }
 
+let userDirectory = []
+let userBots = []
+
 async function refreshUsers() {
-  const users = await request('/users')
+  const session = token
+  const [users, bots] = await Promise.all([request('/users'), request('')])
+  if (session !== token) return
+  userDirectory = users.sort((a, b) => a.username.localeCompare(b.username))
+  userBots = bots
+  renderUsers()
+}
+
+function renderUsers() {
+  const search = $('user-search').value.trim().toLowerCase()
+  const filter = $('user-filter').value
+  const stateOf = user => user.suspended ? 'Suspendido' : user.expiresAt <= Date.now() ? 'Vencido' : 'Activo'
+  const users = userDirectory.filter(user => user.username.includes(search) && (!filter || stateOf(user) === filter))
   $('user-list').replaceChildren()
   $('users-empty').hidden = users.length > 0
-  for (const user of users.sort((a, b) => a.username.localeCompare(b.username))) {
+  $('users-empty').textContent = userDirectory.length ? 'No hay usuarios que coincidan.' : 'Aún no has creado usuarios.'
+  for (const user of users) {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'secondary'
     const name = document.createElement('strong')
     name.textContent = user.username
     const info = document.createElement('small')
-    const state = user.suspended ? 'Suspendido' : user.expiresAt <= Date.now() ? 'Vencido' : 'Activo'
-    info.textContent = `${state} · ${user.botLimit} bots · ${expirationFormat.format(user.expiresAt)}`
+    const owned = userBots.filter(bot => bot.account === user.username)
+    info.textContent = `${stateOf(user)} · ${owned.length}/${user.botLimit} bots · ${expirationFormat.format(user.expiresAt)}`
     const row = document.createElement('li')
     row.append(name, info, button)
     button.textContent = 'Editar'
@@ -650,10 +722,42 @@ async function refreshUsers() {
         status('user-status', error.message, true)
       } finally { remove.disabled = false }
     })
-    row.append(remove)
+    const details = document.createElement('details')
+    const summary = document.createElement('summary')
+    summary.textContent = 'Ver bots'
+    details.append(summary)
+    for (const bot of owned) {
+      const link = document.createElement('button')
+      link.type = 'button'
+      link.className = 'link-button'
+      link.textContent = bot.name
+      link.addEventListener('click', () => openBot(bot.id, 'user-status'))
+      details.append(link)
+    }
+    if (!owned.length) details.append('Este usuario aún no tiene bots.')
+    row.append(remove, details)
     $('user-list').append(row)
   }
 }
+
+$('user-search').addEventListener('input', renderUsers)
+$('user-filter').addEventListener('change', renderUsers)
+$('export-backup').addEventListener('click', async () => {
+  const button = $('export-backup')
+  button.disabled = true
+  try {
+    const backup = await request('/backup')
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `princess-respaldo-${backup.createdAt.slice(0, 10)}.json`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    status('backup-status', 'Respaldo preparado.')
+  } catch (error) {
+    status('backup-status', error.message, true)
+  } finally { button.disabled = false }
+})
 
 $('user-action').addEventListener('change', renderUserAction)
 renderUserAction()
@@ -792,6 +896,17 @@ async function pauseBot() {
   return true
 }
 
+$('restart-bot').addEventListener('click', async () => {
+  if (!profile) return
+  const version = selection
+  $('restart-bot').disabled = true
+  try {
+    const next = await request('/' + profile.id + '/restart', {})
+    if (version === selection) showProfile(next)
+  } catch (error) {
+    if (version === selection) status('pair-status', error.message, true)
+  } finally { $('restart-bot').disabled = false }
+})
 $('stop').addEventListener('click', async () => {
   $('stop').disabled = true
   try { await pauseBot() } catch (error) {

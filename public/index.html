@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#15201f">
   <title>Panel Princess</title>
-  <link rel="stylesheet" href="/styles.css?v=5">
-  <script type="module" src="/app.js?v=4"></script>
+  <link rel="stylesheet" href="/styles.css?v=6">
+  <script type="module" src="/app.js?v=6"></script>
 </head>
 <body>
   <header class="topbar">
@@ -62,6 +62,7 @@
       </form>
     </section>
     <div id="dashboard" hidden>
+      <ul class="panel-notices" id="panel-notices" aria-label="Avisos de vencimiento" hidden></ul>
       <section class="card" id="commands-view" data-panel-view hidden aria-labelledby="commands-title">
         <h1 id="commands-title" tabindex="-1">Comandos</h1>
         <label for="command-bot">Bot</label>
@@ -81,6 +82,12 @@
       <section class="card users-card" id="users-view" data-panel-view hidden aria-labelledby="users-title">
         <h1 id="users-title" tabindex="-1">Usuarios y planes</h1>
         <p id="users-empty" hidden>Aún no has creado usuarios.</p>
+        <div class="management-filters">
+          <label>Buscar usuario<input type="search" id="user-search" placeholder="Nombre de usuario"></label>
+          <label>Estado<select id="user-filter">
+            <option value="">Todos</option><option>Activo</option><option>Vencido</option><option>Suspendido</option>
+          </select></label>
+        </div>
         <ul id="user-list" class="user-list"></ul>
         <form id="user-form" class="user-form">
           <label for="user-action">Acción</label>
@@ -105,6 +112,12 @@
           <button class="primary" id="user-submit">Guardar usuario</button>
           <p class="status" id="user-status" role="status"></p>
         </form>
+        <details class="management-details">
+          <summary>Copias de seguridad</summary>
+          <p>Descarga usuarios, planes y perfiles. Guarda el archivo en privado. Para recuperarlos, ejecuta <code>node scripts/restore-backup.mjs respaldo.json data-restaurada</code> y configura <code>DATA_DIR</code> con esa carpeta antes de arrancar. Los bots restaurados requieren volver a vincular WhatsApp.</p>
+          <button type="button" class="secondary" id="export-backup">Descargar respaldo</button>
+          <p class="status" id="backup-status" role="status"></p>
+        </details>
       </section>
       <section class="card active-card" id="active-view" data-panel-view hidden aria-labelledby="active-title">
         <header class="active-heading"><h1 id="active-title" tabindex="-1">Bots activos</h1><span class="pill" id="active-count"></span></header>
@@ -189,7 +202,14 @@
           <p class="status" id="expiration" hidden></p>
           <p class="status" role="status" id="pair-status"></p>
           <p class="status" role="status" id="group-join-status"></p>
-          <button type="button" class="secondary" id="stop" hidden>Detener bot</button>
+          <div class="profile-actions">
+            <button type="button" class="secondary" id="stop" hidden>Detener bot</button>
+            <button type="button" class="secondary" id="restart-bot" hidden>Reiniciar bot</button>
+          </div>
+          <details class="management-details" id="bot-activity" hidden>
+            <summary>Historial del bot</summary>
+            <ul id="bot-history"></ul>
+          </details>
         </section>
         </div>
       </section>
@@ -210,10 +230,18 @@
         </details>
         <div class="command-style-actions">
           <button type="button" class="secondary" data-insert-original>Insertar respuesta original</button>
-          <button type="button" class="link-button" data-remove-style>Quitar personalización</button>
+          <button type="button" class="link-button" data-remove-style>Restaurar este comando</button>
+        </div>
+        <details>
+          <summary>Comparar con la respuesta original</summary>
+          <label>Respuesta original<textarea data-original-sample maxlength="4000" placeholder="Pega aquí una respuesta de WhatsApp para comparar"></textarea></label>
+        </details>
+        <div class="command-style-actions">
+          <button type="button" class="secondary" data-favorite-save>Guardar diseño favorito</button>
+          <button type="button" class="secondary" data-favorite-load>Usar favorito</button>
         </div>
         <div class="command-style-preview">
-          <small>Vista previa del texto</small>
+          <small>Vista previa del resultado</small>
           <p></p>
         </div>
       </div>
