@@ -26,13 +26,13 @@ export async function prepareRuntime(source, target, profile) {
     const handler = join(target, 'handler.js')
     const original = await readFile(handler, 'utf8')
     const instrumented = replaceRequired(original, 'await plugin.call(this, m, extra)',
-      'await panelCommandReply(this, m.chat, command, () => plugin.call(this, m, extra))')
+      'await panelCommandReply(this, m, command, () => plugin.call(this, m, extra))')
     await writeFile(handler, `import { AsyncLocalStorage as PanelReplyContext } from 'node:async_hooks'
 const panelReplyContext = new PanelReplyContext()
 const panelReplySockets = new WeakSet()
 const panelCommandStyles = new Map(${JSON.stringify(profile.commandStyles.map(style => [style.command, style]))})
 
-async function panelCommandReply(socket, chat, command, run) {
+async function panelCommandReply(socket, message, command, run) {
   const style = panelCommandStyles.get(command)
   if (!style) return run()
   if (!panelReplySockets.has(socket)) {
@@ -44,15 +44,29 @@ async function panelCommandReply(socket, chat, command, run) {
         if (field && content[field]) {
           const { template, find, replace } = context.style
           const original = find ? content[field].replaceAll(find, () => replace ?? '') : content[field]
-          const formatted = template.replaceAll('{respuesta}', () => original)
+          const sender = template.includes('{usuario}') ? context.sender : ''
+          const mention = sender ? '@' + sender.split('@')[0] : 'usuario'
+          const formatted = template.replace(/[{](respuesta|usuario)[}]/g,
+            (_, variable) => variable === 'respuesta' ? original : mention)
           content = { ...content, [field]: formatted }
+          if (sender) {
+            const mentions = [...new Set([
+              ...(content.mentions ?? []), ...(content.contextInfo?.mentionedJid ?? []), sender
+            ])]
+            content.mentions = mentions
+            if (content.contextInfo) content.contextInfo = { ...content.contextInfo, mentionedJid: mentions }
+          }
         }
       }
       return sendMessage.call(this, jid, content, ...options)
     }
     panelReplySockets.add(socket)
   }
-  return panelReplyContext.run({ chat, style }, run)
+  const sender = [message.sender, message.key?.participantAlt, message.key?.participant]
+    .filter(jid => typeof jid === 'string')
+    .map(jid => jid.replace(/:[0-9]+@/, '@'))
+    .find(jid => /^[0-9]+@(lid|s[.]whatsapp[.]net)$/.test(jid)) || ''
+  return panelReplyContext.run({ chat: message.chat, sender, style }, run)
 }
 
 ` + instrumented)

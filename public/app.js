@@ -313,8 +313,9 @@ function addCommandStyle({ command = '', template = '', find = '', replace = '' 
     const search = row.querySelector('[data-find]').value
     const replacement = row.querySelector('[data-replace]').value
     const original = search ? sample.replaceAll(search, () => replacement) : sample
-    const text = sample ? (templateInput.value || originalReply).replaceAll(originalReply, () => original)
-      : templateInput.value || 'Tu mensaje aparecerá aquí.'
+    const text = (templateInput.value || (sample ? originalReply : 'Tu mensaje aparecerá aquí.'))
+      .replace(/[{](respuesta|usuario)[}]/g, (token, variable) =>
+        variable === 'usuario' ? '@TuNombre' : sample ? original : token)
     for (const part of text.split(/(\{respuesta\}|\*[^*\n]+\*|_[^_\n]+_)/g)) {
       if (part === originalReply) {
         const original = document.createElement('span')
@@ -359,12 +360,12 @@ function addCommandStyle({ command = '', template = '', find = '', replace = '' 
       status('commands-status', 'Favorito cargado. Pulsa «Guardar comandos» para aplicarlo.')
     } catch { status('commands-status', 'No se pudo cargar el diseño favorito.', true) }
   })
-  row.querySelector('[data-insert-original]').addEventListener('click', () => {
+  function insertVariable(variable, newLine = false) {
     const { selectionStart, selectionEnd, value, maxLength } = templateInput
-    const separator = selectionStart && value[selectionStart - 1] !== '\n' ? '\n' : ''
-    const insertion = separator + originalReply
+    const separator = newLine && selectionStart && value[selectionStart - 1] !== '\n' ? '\n' : ''
+    const insertion = separator + variable
     if (value.length - (selectionEnd - selectionStart) + insertion.length > maxLength) {
-      templateInput.setCustomValidity('Deja espacio para insertar la respuesta original.')
+      templateInput.setCustomValidity('Deja espacio para insertar esta variable.')
       templateInput.reportValidity()
       templateInput.setCustomValidity('')
       return
@@ -372,7 +373,9 @@ function addCommandStyle({ command = '', template = '', find = '', replace = '' 
     templateInput.setRangeText(insertion, selectionStart, selectionEnd, 'end')
     templateInput.focus()
     renderPreview()
-  })
+  }
+  row.querySelector('[data-insert-original]').addEventListener('click', () => insertVariable(originalReply, true))
+  row.querySelector('[data-insert-user]').addEventListener('click', () => insertVariable('{usuario}'))
   row.querySelector('[data-remove-style]').addEventListener('click', () => row.remove())
   renderPreview()
   $('command-styles').append(row)
