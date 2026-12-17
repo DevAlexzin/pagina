@@ -16,17 +16,17 @@ const states = {
 }
 const expirationFormat = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
 
-const themePreference = window.matchMedia('(prefers-color-scheme: dark)')
 const themeButtons = document.querySelectorAll('[data-theme-choice]')
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#10101a' : '#f7f5fc'
   for (const button of themeButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme))
   }
 }
 let savedTheme
 try { savedTheme = localStorage.getItem('princess-theme') } catch {}
-applyTheme(['light', 'dark'].includes(savedTheme) ? savedTheme : themePreference.matches ? 'dark' : 'light')
+applyTheme(savedTheme === 'light' ? 'light' : 'dark')
 for (const button of themeButtons) {
   button.addEventListener('click', () => {
     const theme = button.dataset.themeChoice
@@ -41,7 +41,7 @@ const hueInput = $('palette-hue')
 const hexInput = $('panel-hex')
 const slots = document.querySelectorAll('[data-palette-slot]')
 const swatches = document.querySelectorAll('[data-panel-color]')
-const defaultColors = ['#226347', '#152420']
+const defaultColors = ['#884fee', '#4e54d9']
 const hexPattern = /^#[0-9a-f]{6}$/i
 const clampUnit = value => Math.max(0, Math.min(1, value))
 let paletteColors = [...defaultColors]
@@ -210,8 +210,11 @@ function showLogin() {
   sessionStorage.removeItem('princess-panel-key')
   listStamp = ''
   $('dashboard').hidden = true
+  document.body.removeAttribute('data-panel-open')
   setMenu(false)
+  $('navigation').hidden = true
   $('menu-toggle').hidden = true
+  $('session-button').hidden = true
   $('access').hidden = false
   $('users-nav').hidden = true
   for (const view of document.querySelectorAll('[data-panel-view]')) view.hidden = true
@@ -512,19 +515,20 @@ function showProfile(next) {
 }
 
 function setMenu(open) {
-  $('navigation').hidden = !open
+  $('navigation').toggleAttribute('data-open', open)
   $('menu-toggle').setAttribute('aria-expanded', String(open))
   $('menu-toggle').setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú')
 }
 
 function showView(id) {
   for (const view of document.querySelectorAll('[data-panel-view]')) view.hidden = view.id !== id
-  for (const button of document.querySelectorAll('[data-view]')) {
+  for (const button of $('navigation').querySelectorAll('[data-view]')) {
     if (button.dataset.view === id) button.setAttribute('aria-current', 'page')
     else button.removeAttribute('aria-current')
   }
   setMenu(false)
-  $(id).querySelector('h1').focus()
+  window.scrollTo(0, 0)
+  $(id).querySelector('h1').focus({ preventScroll: true })
 }
 
 async function openBot(id, statusId) {
@@ -547,21 +551,31 @@ function renderBotList(id, empty, bots, activeOnly) {
   $(empty).hidden = bots.length > 0
   for (const bot of bots) {
     const item = document.createElement('li')
+    const icon = document.createElement('span')
+    icon.className = 'bot-initial'
+    icon.setAttribute('aria-hidden', 'true')
+    icon.textContent = bot.name.trim().match(/^./u)?.[0].toUpperCase() || 'P'
     const detail = document.createElement('div')
+    detail.className = 'bot-list-detail'
     const name = document.createElement('strong')
     name.textContent = bot.name
-    const description = document.createElement('small')
-    description.textContent = activeOnly
-      ? bot.expiresAt ? 'Se apaga el ' + expirationFormat.format(bot.expiresAt) : 'Sin límite de tiempo'
-      : states[bot.state]
-    detail.append(name, description)
+    detail.append(name)
+    if (bot.state === 'connected') {
+      const description = document.createElement('small')
+      description.textContent = bot.expiresAt ? 'Se apaga el ' + expirationFormat.format(bot.expiresAt) : 'Sin límite de tiempo'
+      detail.append(description)
+    }
+    const stateLabel = document.createElement('span')
+    stateLabel.className = 'pill'
+    stateLabel.dataset.state = bot.state
+    stateLabel.textContent = states[bot.state] || states.offline
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'secondary'
     button.textContent = 'Ver perfil'
     button.setAttribute('aria-label', 'Ver perfil de ' + bot.name)
     button.addEventListener('click', () => openBot(bot.id, activeOnly ? 'active-status' : 'bots-status'))
-    item.append(detail, button)
+    item.append(icon, detail, stateLabel, button)
     list.append(item)
   }
 }
@@ -588,13 +602,18 @@ async function refreshList() {
   listStamp = stamp
   const active = bots.filter(bot => bot.state === 'connected')
   $('active-count').textContent = String(active.length)
+  $('saved-count').textContent = String(bots.length)
+  $('pending-count').textContent = String(bots.filter(bot => ['connecting', 'code'].includes(bot.state)).length)
   renderBotList('active-bots', 'active-empty', active, true)
   renderBotList('bots', 'bots-empty', bots, false)
 }
 
 function renderAccountSummary() {
   const account = currentAccount
-  $('account-name').textContent = account?.username ?? 'admin'
+  const username = account?.username ?? 'admin'
+  $('account-name').textContent = username
+  $('session-name').textContent = username
+  $('session-initial').textContent = username[0].toUpperCase()
   $('account-quota').textContent = account ? `${botCount}/${account.botLimit}` : `${botCount} · Sin límite`
   $('account-expiration').textContent = account ? 'Vence el ' + expirationFormat.format(account.expiresAt) : ''
   if (!account) {
@@ -617,7 +636,10 @@ async function openPanel() {
   $('users-nav').hidden = !admin
   showProfile(null)
   $('access').hidden = true
+  document.body.setAttribute('data-panel-open', '')
+  $('navigation').hidden = false
   $('menu-toggle').hidden = false
+  $('session-button').hidden = false
   $('dashboard').hidden = false
   showView('active-view')
 }
@@ -784,9 +806,15 @@ $('user-form').addEventListener('submit', async event => {
   } finally { $('user-submit').disabled = false }
 })
 
-$('menu-toggle').addEventListener('click', () => setMenu($('navigation').hidden))
+$('menu-toggle').addEventListener('click', () => setMenu(!$('navigation').hasAttribute('data-open')))
+const mobileNavigation = window.matchMedia('(max-width: 800px)')
+mobileNavigation.addEventListener('change', () => setMenu(false))
+document.addEventListener('pointerdown', event => {
+  const nav = $('navigation')
+  if (nav.hasAttribute('data-open') && !nav.contains(event.target) && !$('menu-toggle').contains(event.target)) setMenu(false)
+})
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !$('navigation').hidden) {
+  if (event.key === 'Escape' && $('navigation').hasAttribute('data-open')) {
     setMenu(false)
     $('menu-toggle').focus()
   }

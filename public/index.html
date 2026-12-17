@@ -1,31 +1,32 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#15201f">
+  <meta name="theme-color" content="#10101a">
   <title>Panel Princess</title>
-  <link rel="stylesheet" href="/styles.css?v=7">
-  <script type="module" src="/app.js?v=8"></script>
+  <link rel="stylesheet" href="/styles.css?v=8">
+  <script type="module" src="/app.js?v=9"></script>
 </head>
 <body>
   <header class="topbar">
+    <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Abrir menú" aria-controls="navigation" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
     <a class="brand" href="/"><span class="brand-icon" aria-hidden="true">♛</span><span>Princess <small>Panel de bots</small></span></a>
     <div class="theme-switch" role="group" aria-label="Apariencia">
-      <button type="button" data-theme-choice="light" aria-label="Modo claro" aria-pressed="false" title="Modo claro"><span aria-hidden="true">☀︎</span></button>
+      <button type="button" data-theme-choice="light" aria-label="Modo claro" aria-pressed="false" title="Modo claro"><span class="sun-icon" aria-hidden="true"></span></button>
       <button type="button" data-theme-choice="dark" aria-label="Modo oscuro" aria-pressed="false" title="Modo oscuro"><span aria-hidden="true">☾</span></button>
     </div>
     <details class="color-palette" id="color-palette">
-      <summary aria-label="Color del panel" title="Color del panel"><span aria-hidden="true">🎨</span></summary>
+      <summary aria-label="Color del panel" title="Color del panel"><span class="palette-icon" aria-hidden="true"></span></summary>
       <div class="palette-panel">
         <div class="palette-slots" role="group" aria-label="Colores del degradado">
           <button type="button" data-palette-slot="0" aria-pressed="true">Principal</button>
           <button type="button" data-palette-slot="1" aria-pressed="false">Secundario</button>
         </div>
         <div id="palette-plane" tabindex="0" aria-label="Saturación y claridad. Usa las flechas para ajustar."><span aria-hidden="true"></span></div>
-        <input type="range" id="palette-hue" min="0" max="359" value="154" aria-label="Tono">
+        <input type="range" id="palette-hue" min="0" max="359" aria-label="Tono">
         <div id="palette-gradient" aria-label="Vista previa del degradado"></div>
-        <input type="text" id="panel-hex" value="#226347" maxlength="7" aria-label="Código hexadecimal" spellcheck="false">
+        <input type="text" id="panel-hex" value="#884fee" maxlength="7" aria-label="Código hexadecimal" spellcheck="false">
         <div class="palette-swatches" aria-label="Colores sugeridos">
           <button type="button" data-panel-color="#2563eb" aria-label="Azul"></button>
           <button type="button" data-panel-color="#9333ea" aria-label="Morado"></button>
@@ -36,30 +37,37 @@
         <button type="button" class="link-button" id="reset-panel-color">Restaurar color original</button>
       </div>
     </details>
-    <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Abrir menú" aria-controls="navigation" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
-    <nav class="panel-navigation" id="navigation" aria-label="Secciones del panel" hidden>
-      <button type="button" data-view="active-view">Bots activos</button>
-      <button type="button" data-view="bots-view">Todos mis bots</button>
-      <button type="button" data-view="editor-view" id="new-bot">Crear bot</button>
-      <button type="button" data-view="commands-view">Comandos</button>
-      <button type="button" data-view="account-view">Mi perfil</button>
-      <button type="button" data-view="users-view" id="users-nav" hidden>Usuarios y planes</button>
-      <button type="button" id="logout">Cerrar sesión</button>
-    </nav>
+    <button type="button" class="session-button" data-view="account-view" id="session-button" aria-label="Mi perfil" hidden>
+      <span class="session-initial" id="session-initial" aria-hidden="true"></span><span id="session-name"></span>
+    </button>
   </header>
+  <nav class="panel-navigation" id="navigation" aria-label="Secciones del panel" hidden>
+    <button type="button" data-view="active-view"><span class="nav-icon" aria-hidden="true">▦</span>Bots activos</button>
+    <button type="button" data-view="bots-view"><span class="nav-icon" aria-hidden="true">▤</span>Todos mis bots</button>
+    <button type="button" data-view="editor-view" id="new-bot"><span class="nav-icon" aria-hidden="true">+</span>Crear bot</button>
+    <button type="button" data-view="commands-view"><span class="nav-icon nav-terminal" aria-hidden="true">›_</span>Comandos</button>
+    <button type="button" data-view="account-view"><span class="nav-icon" aria-hidden="true">◉</span>Mi perfil</button>
+    <button type="button" data-view="users-view" id="users-nav" hidden><span class="nav-icon" aria-hidden="true">♙</span>Usuarios y planes</button>
+    <button type="button" id="logout"><span class="nav-icon" aria-hidden="true">⇥</span>Cerrar sesión</button>
+  </nav>
   <main>
     <section class="access card" id="access">
-      <h1>Acceso al panel</h1>
-      <p>Entra para gestionar tus bots.</p>
-      <form id="login">
-        <label for="username">Usuario</label>
-        <input id="username" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32">
-        <label for="token">Contraseña</label>
-        <input id="token" type="password" required autocomplete="current-password">
-        <button class="primary" id="login-submit">Entrar</button>
-        <p class="status" id="login-status" aria-live="polite"></p>
-        <a class="render-access" id="render-access" href="https://pagina-dmiv.onrender.com" hidden>Abrir el panel directo en Render</a>
-      </form>
+      <div class="access-art" aria-hidden="true">
+        <span class="access-orbit"></span>
+        <span class="access-emblem">♛</span>
+      </div>
+      <div class="access-content">
+        <h1>Acceso al panel</h1>
+        <form id="login">
+          <label for="username">Usuario</label>
+          <input id="username" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32">
+          <label for="token">Contraseña</label>
+          <input id="token" type="password" required autocomplete="current-password">
+          <button class="primary" id="login-submit">Entrar</button>
+          <p class="status" id="login-status" aria-live="polite"></p>
+          <a class="render-access" id="render-access" href="https://pagina-dmiv.onrender.com" hidden>Abrir el panel directo en Render</a>
+        </form>
+      </div>
     </section>
     <div id="dashboard" hidden>
       <ul class="panel-notices" id="panel-notices" aria-label="Avisos de vencimiento" hidden></ul>
@@ -119,15 +127,31 @@
           <p class="status" id="backup-status" role="status"></p>
         </details>
       </section>
-      <section class="card active-card" id="active-view" data-panel-view hidden aria-labelledby="active-title">
-        <header class="active-heading"><h1 id="active-title" tabindex="-1">Bots activos</h1><span class="pill" id="active-count"></span></header>
-        <p class="status" id="active-empty">No hay bots conectados.</p>
-        <ul id="active-bots" class="active-list" hidden></ul>
-        <p class="status" id="active-status" role="status"></p>
+      <section id="active-view" data-panel-view hidden aria-labelledby="active-title">
+        <header class="dashboard-hero">
+          <div class="hero-content">
+            <h1 id="active-title" tabindex="-1">Bots activos</h1>
+            <button type="button" class="primary" data-view="editor-view"><span aria-hidden="true">+</span> Crear bot</button>
+          </div>
+        </header>
+        <dl class="overview" aria-label="Resumen de bots">
+          <div class="overview-item"><dt><span class="metric-dot metric-connected" aria-hidden="true"></span>Conectados</dt><dd id="active-count">0</dd></div>
+          <div class="overview-item"><dt><span class="metric-dot" aria-hidden="true"></span>Guardados</dt><dd id="saved-count">0</dd></div>
+          <div class="overview-item"><dt><span class="metric-dot metric-pending" aria-hidden="true"></span>En vinculación</dt><dd id="pending-count">0</dd></div>
+        </dl>
+        <section class="card" aria-labelledby="connected-title">
+          <header class="list-heading">
+            <h2 id="connected-title">Conexiones de WhatsApp</h2>
+            <button type="button" class="secondary" data-view="bots-view">Ver todos <span aria-hidden="true">→</span></button>
+          </header>
+          <p class="list-empty" id="active-empty">No hay bots conectados.</p>
+          <ul id="active-bots" class="active-list" hidden></ul>
+          <p class="status" id="active-status" role="status"></p>
+        </section>
       </section>
       <section class="card" id="bots-view" data-panel-view hidden aria-labelledby="bots-title">
         <h1 id="bots-title" tabindex="-1">Todos mis bots</h1>
-        <p class="status" id="bots-empty">Aún no tienes bots guardados.</p>
+        <p class="list-empty" id="bots-empty">Aún no tienes bots guardados.</p>
         <ul id="bots" class="active-list" hidden></ul>
         <p class="status" id="bots-status" role="status"></p>
       </section>
