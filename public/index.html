@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#10101a">
   <title>Panel Princess</title>
-  <link rel="stylesheet" href="/styles.css?v=14">
-  <script type="module" src="/app.js?v=14"></script>
+  <link rel="stylesheet" href="/styles.css?v=15">
+  <script type="module" src="/app.js?v=15"></script>
 </head>
 <body>
   <header class="topbar">
@@ -56,7 +56,7 @@
         <button class="drawer-card" data-accent="amber" type="button" data-view="tickets-view"><span class="icon icon-ticket" aria-hidden="true"></span><strong>Tickets</strong><small>Soporte y ayuda</small></button>
         <button class="drawer-card" data-accent="green" type="button" data-view="account-view"><span class="icon icon-user" aria-hidden="true"></span><strong>Perfil</strong><small>Cuenta y tokens</small></button>
         <button class="drawer-card" data-accent="blue" type="button" data-view="stickers-view"><span class="icon icon-sticker" aria-hidden="true"></span><strong>Stickers</strong><small>Paquetes públicos</small></button>
-        <button class="drawer-card" data-accent="violet" type="button" data-view="commands-view"><span class="icon icon-terminal" aria-hidden="true"></span><strong>Cmds</strong><small>Lista de comandos</small></button>
+        <button class="drawer-card" data-accent="violet" type="button" data-view="commands-view"><span class="icon icon-terminal" aria-hidden="true"></span><strong>Cmds</strong><small>Edita las respuestas</small></button>
         <button class="drawer-card" data-accent="cyan" type="button" data-view="changelog-view"><span class="icon icon-updates" aria-hidden="true"></span><strong>Changelog</strong><small>Novedades del sistema</small></button>
         <button class="drawer-card" data-accent="violet" type="button" data-view="chat-view"><span class="icon icon-chat" aria-hidden="true"></span><strong>Chat</strong><small>Comunidad en vivo</small></button>
         <button class="drawer-card" data-accent="gray" type="button" data-view="terms-view"><span class="icon icon-document" aria-hidden="true"></span><strong>Términos</strong><small>Condiciones de uso</small></button>
@@ -203,15 +203,21 @@
       </section>
       <section id="terms-view" data-panel-view hidden aria-labelledby="terms-title"><h1 id="terms-title" tabindex="-1">Términos de uso</h1><div class="card section-card terms-copy"></div></section>
       <section class="card" id="commands-view" data-panel-view hidden aria-labelledby="commands-title">
-        <h1 id="commands-title" tabindex="-1">Comandos</h1>
+        <h1 id="commands-title" tabindex="-1">Editar comandos</h1>
+        <p>Elige un socket y cambia sus respuestas de WhatsApp con texto, emojis y vista previa.</p>
+        <div id="command-empty" class="shop-note" hidden>
+          <p>Guarda un perfil para empezar a editar. Puedes vincular WhatsApp más tarde.</p>
+          <button type="button" class="primary" data-view="editor-view">Crear perfil sin vincular</button>
+        </div>
         <label for="command-bot">Socket</label>
         <select id="command-bot" disabled><option value="">Cargando sockets…</option></select>
         <label for="command-search">Buscar comando</label>
         <input type="search" id="command-search" placeholder="Ej. perfil, registrar usuario o descargar video">
         <div id="command-results" class="command-results"></div>
         <button type="button" class="secondary" id="add-command-style" disabled>Editar por nombre</button>
-        <form id="command-form">
+        <form id="command-form" hidden>
           <fieldset id="command-fields" disabled>
+            <p id="command-no-styles">Busca un comando o pulsa «Editar por nombre» para añadir una respuesta.</p>
             <div id="command-styles"></div>
             <button class="primary" id="save-command-styles">Guardar comandos</button>
           </fieldset>
@@ -220,6 +226,7 @@
       </section>
       <section class="card users-card" id="users-view" data-panel-view hidden aria-labelledby="users-title">
         <h1 id="users-title" tabindex="-1">Usuarios y planes</h1>
+        <p>Crea una cuenta para cada cliente y ajusta sus días de acceso y su cupo de sockets. El cliente puede preparar su perfil, editar sus comandos y vincular su número desde el panel.</p>
         <p id="users-empty" hidden>Aún no has creado usuarios.</p>
         <div class="management-filters">
           <label>Buscar usuario<input type="search" id="user-search" placeholder="Nombre de usuario"></label>
@@ -314,7 +321,10 @@
       <section id="bots-view" data-panel-view hidden aria-labelledby="bots-title">
         <span class="eyebrow">▤ Sesiones</span><h1 id="bots-title" tabindex="-1">Mis sockets</h1><p>Gestiona tus sesiones de WhatsApp.</p>
         <header class="list-heading sockets-heading"><h2>Sockets registrados</h2><span id="socket-count">0</span><button type="button" class="round-action" id="refresh-sockets" aria-label="Actualizar sockets"><i class="icon icon-refresh" aria-hidden="true"></i></button></header>
-        <button type="button" class="dashed-button socket-add" data-view="wizard-view"><i class="icon icon-plus" aria-hidden="true"></i> Agregar socket</button>
+        <div class="socket-add-actions">
+          <button type="button" class="dashed-button" data-view="wizard-view"><i class="icon icon-plus" aria-hidden="true"></i> Agregar socket</button>
+          <button type="button" class="secondary" data-view="editor-view">Crear perfil sin vincular</button>
+        </div>
         <input type="search" id="socket-search" aria-label="Buscar sockets" placeholder="Buscar por nombre o número">
         <div id="socket-filters" class="filter-list" aria-label="Filtrar sockets">
           <button type="button" data-filter="all" aria-pressed="true">Todos <small>0</small></button><button type="button" data-filter="connected" aria-pressed="false">En línea <small>0</small></button>
@@ -461,6 +471,7 @@
           </div>
           <div class="profile-actions" id="profile-actions" hidden>
             <button type="button" class="secondary" id="edit">Editar perfil</button>
+            <button type="button" class="secondary" id="edit-socket-commands">Editar comandos</button>
             <button type="button" class="secondary danger" id="delete">Eliminar socket</button>
           </div>
           <p class="status" role="status" id="profile-status"></p>

@@ -250,6 +250,7 @@ main { min-width: 0; width: 100%; max-width: 78rem; margin-inline: auto; padding
 }
 .bot-list-detail { min-width: 0; overflow-wrap: anywhere; }
 .active-list small { display: block; margin-top: .2rem; color: var(--muted); }
+.socket-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 .pill {
   display: inline-flex;
   align-items: center;
@@ -415,7 +416,8 @@ textarea { min-height: 5rem; resize: vertical; }
   .active-list li { grid-template-columns: auto minmax(0, 1fr) auto; gap: .42rem .55rem; }
   .active-list .bot-initial { grid-row: 1 / 3; }
   .active-list .pill { grid-column: 2; justify-self: start; }
-  .active-list button { grid-area: 1 / 3 / 3 / 4; padding-inline: .55rem; }
+  .active-list .socket-row-actions { grid-column: 2 / -1; }
+  .active-list .socket-row-actions button { padding-inline: .8rem; }
 }
 @media (max-width: 360px) {
   .topbar { padding-inline: .55rem; }
@@ -600,7 +602,8 @@ body[data-panel-open] #session-name { display: none; }
 .sockets-heading { margin-top: 1.65rem; gap: .65rem; }
 .sockets-heading h2 { margin-inline-end: auto; font-size: 1.15rem; }
 #socket-count { padding: .35rem .65rem; border: 1px solid var(--edge); border-radius: 2rem; color: var(--muted); }
-.socket-add { width: 100%; margin: .55rem 0 .75rem; }
+.socket-add-actions { display: flex; flex-wrap: wrap; gap: .65rem; margin: .55rem 0 .75rem; }
+.socket-add-actions > :first-child { flex: 1 1 15rem; }
 #socket-search { border-radius: 1.3rem; border-style: dashed; padding-inline: 1.15rem; }
 .filter-list { display: flex; flex-wrap: wrap; gap: .48rem; margin: .7rem 0 1rem; }
 .filter-list button { background: var(--surface); color: var(--muted); padding: .65rem .95rem; border: 1px solid var(--edge); border-radius: 2rem; font-weight: 650; }

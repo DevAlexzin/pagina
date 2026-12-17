@@ -325,6 +325,7 @@ function showLogin(showAccess = true) {
   $('community-form').reset()
   renderBotList('active-bots', 'active-empty', [], true)
   currentSockets = []
+  lastCommandSocket = ''
   socketFilter = 'all'
   $('socket-search').value = ''
   renderSocketFilters()
@@ -492,14 +493,22 @@ function addCommandStyle({ command = '', template = '', find = '', replace = '' 
   }
   row.querySelector('[data-insert-original]').addEventListener('click', () => insertVariable(originalReply, true))
   row.querySelector('[data-insert-user]').addEventListener('click', () => insertVariable('{usuario}'))
-  row.querySelector('[data-remove-style]').addEventListener('click', () => row.remove())
+  row.querySelector('[data-remove-style]').addEventListener('click', () => {
+    row.remove()
+    $('command-no-styles').hidden = $('command-styles').childElementCount > 0
+    $('add-command-style').focus()
+    status('commands-status', 'Pulsa «Guardar comandos» para restaurar la respuesta original.')
+  })
   renderPreview()
   $('command-styles').append(row)
+  $('command-no-styles').hidden = true
   return commandInput
 }
 
 let commandCatalog = []
 let commandLoad = 0
+let lastCommandSocket = ''
+let commandSocketState
 
 function openCommandStyle(command = '') {
   if ($('command-fields').disabled) return
@@ -509,7 +518,12 @@ function openCommandStyle(command = '') {
     existing.closest('.command-style-row').querySelector('textarea').focus()
     return
   }
-  if ($('command-styles').childElementCount < 100) addCommandStyle({ command }).focus()
+  if ($('command-styles').childElementCount >= 100) {
+    return status('commands-status', 'Ya tienes 100 comandos personalizados. Quita uno para añadir otro.', true)
+  }
+  const input = addCommandStyle({ command })
+  if (command) input.closest('.command-style-row').querySelector('textarea').focus()
+  else input.focus()
 }
 
 function searchWords(value) {
@@ -519,6 +533,7 @@ function searchWords(value) {
 function renderCommandResults() {
   const results = $('command-results')
   results.replaceChildren()
+  if (!commandCatalog.length) return
   const ignored = new Set(['quiero', 'como', 'para', 'el', 'la', 'un', 'una', 'de', 'mi', 'que', 'comando', 'buscar'])
   const words = searchWords($('command-search').value).filter(word => !ignored.has(word))
   const matches = commandCatalog.map(item => {
@@ -532,6 +547,8 @@ function renderCommandResults() {
     button.type = 'button'
     button.className = 'secondary'
     button.textContent = '.' + item.command
+    button.disabled = $('command-fields').disabled
+    button.setAttribute('aria-label', 'Editar .' + item.command)
     button.title = item.description + (item.access === 'premium' ? ' · Premium' : item.access === 'download' ? ' · Sujeto al cupo Gratis' : '')
     button.addEventListener('click', () => openCommandStyle(item.command))
     results.append(button)
@@ -545,55 +562,80 @@ function renderCommandResults() {
 
 async function loadCommandBot() {
   const version = ++commandLoad
+  const page = selection
   const id = $('command-bot').value
   $('command-fields').disabled = true
+  $('command-form').hidden = !id
   $('add-command-style').disabled = true
   $('command-styles').replaceChildren()
+  $('command-no-styles').hidden = true
+  renderCommandResults()
   if (!id) return
+  status('commands-status', 'Cargando respuestas…')
   try {
     const bot = await request('/' + id)
-    if (version !== commandLoad) return
+    if (version !== commandLoad || page !== selection) return
+    lastCommandSocket = id
+    commandSocketState = bot.state
     for (const style of bot.commandStyles || []) addCommandStyle(style)
+    $('command-no-styles').hidden = $('command-styles').childElementCount > 0
     $('command-fields').disabled = false
     $('add-command-style').disabled = false
+    renderCommandResults()
     status('commands-status')
   } catch (error) {
-    if (version === commandLoad) status('commands-status', error.message, true)
+    if (version === commandLoad && page === selection) status('commands-status', error.message, true)
   }
 }
 
-async function showCommands(version) {
+async function showCommands(version, socketId = lastCommandSocket) {
   const select = $('command-bot')
   commandCatalog = []
+  $('command-search').value = ''
+  $('command-empty').hidden = true
   $('command-results').replaceChildren()
-  status('commands-status')
+  status('commands-status', 'Cargando sockets…')
   select.disabled = true
   select.replaceChildren(new Option('Cargando sockets…', ''))
   await loadCommandBot()
   const bots = await request('')
   if (version !== selection) return
-  select.replaceChildren(new Option(bots.length ? 'Elige un bot' : 'No hay sockets guardados', ''))
+  select.replaceChildren(new Option(bots.length ? 'Elige un socket' : 'No hay sockets guardados', ''))
   select.disabled = bots.length === 0
   for (const bot of bots) select.add(new Option(bot.name, bot.id))
-  if (bots.length === 1) {
-    select.value = bots[0].id
-    await loadCommandBot()
-  }
-  if (!bots.length) status('commands-status', 'Crea un bot para poder personalizar sus comandos.')
+  if (bots.some(bot => bot.id === socketId)) select.value = socketId
+  else if (bots.length === 1) select.value = bots[0].id
+  $('command-empty').hidden = bots.length > 0
+  if (select.value) await loadCommandBot()
+  else status('commands-status', bots.length ? 'Elige el socket que quieras editar.' : '')
   const catalog = await request('/commands')
   if (version !== selection) return
   commandCatalog = catalog
   renderCommandResults()
 }
 
+async function openSocketCommands(socketId) {
+  if (!socketId) return
+  const version = ++selection
+  showView('commands-view')
+  try { await showCommands(version, socketId) }
+  catch (error) {
+    if (version === selection) status('commands-status', error.message, true)
+  }
+}
+
 $('command-search').addEventListener('input', renderCommandResults)
 $('command-bot').addEventListener('change', loadCommandBot)
 $('add-command-style').addEventListener('click', () => openCommandStyle())
+$('edit-socket-commands').addEventListener('click', () => openSocketCommands(profile?.id))
 $('command-form').addEventListener('submit', async event => {
   event.preventDefault()
   const id = $('command-bot').value
   const version = commandLoad
-  $('save-command-styles').disabled = true
+  const page = selection
+  const button = $('save-command-styles')
+  if (!id || button.disabled) return
+  button.disabled = true
   try {
     const commandStyles = [...$('command-styles').children].map(row => ({
       command: row.querySelector('.command-name').value.trim().replace(/^\./, '').toLowerCase(),
@@ -602,10 +644,14 @@ $('command-form').addEventListener('submit', async event => {
       replace: row.querySelector('[data-replace]').value
     }))
     await request('/' + id + '/commands', { commandStyles })
-    if (version === commandLoad) status('commands-status', 'Cambios guardados. Vuelve a iniciar el socket para aplicarlos.')
+    if (version === commandLoad && page === selection) {
+      status('commands-status', ['connected', 'connecting', 'code', 'qr'].includes(commandSocketState)
+        ? 'Cambios guardados. Reinicia el socket para aplicarlos.'
+        : 'Cambios guardados. Se aplicarán cuando inicies el socket.')
+    }
   } catch (error) {
-    if (version === commandLoad) status('commands-status', error.message, true)
-  } finally { $('save-command-styles').disabled = false }
+    if (version === commandLoad && page === selection) status('commands-status', error.message, true)
+  } finally { button.disabled = false }
 })
 
 function showProfile(next) {
@@ -702,7 +748,16 @@ function renderBotList(id, empty, bots, activeOnly) {
     button.textContent = 'Ver perfil'
     button.setAttribute('aria-label', 'Ver perfil de ' + bot.name)
     button.addEventListener('click', () => openBot(bot.id, activeOnly ? 'active-status' : 'bots-status'))
-    item.append(icon, detail, stateLabel, button)
+    const commands = document.createElement('button')
+    commands.type = 'button'
+    commands.className = 'secondary'
+    commands.textContent = 'Editar comandos'
+    commands.setAttribute('aria-label', 'Editar comandos de ' + bot.name)
+    commands.addEventListener('click', () => openSocketCommands(bot.id))
+    const actions = document.createElement('div')
+    actions.className = 'socket-row-actions'
+    actions.append(button, commands)
+    item.append(icon, detail, stateLabel, actions)
     list.append(item)
   }
 }
@@ -1059,7 +1114,7 @@ $('profile').addEventListener('submit', async event => {
     })
     if (version === selection) {
       showProfile(next)
-      status('profile-status', 'Perfil guardado.')
+      status('profile-status', next.phone ? 'Perfil guardado.' : 'Perfil guardado. Ya puedes editar sus comandos o vincular WhatsApp.')
     }
     await refreshList()
   } catch (error) {
