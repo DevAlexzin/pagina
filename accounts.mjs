@@ -33,7 +33,7 @@ export async function openAccounts(data, secret, fault) {
   }
   function summary(account) {
     const { username, expiresAt, botLimit, suspended } = account
-    return { username, expiresAt, botLimit, suspended, hasPassword: Boolean(account.hash), provider: account.oauth?.provider ?? null }
+    return { username, expiresAt, botLimit, suspended, sellerLimit: account.sellerLimit ?? 0, hasPassword: Boolean(account.hash), provider: account.oauth?.provider ?? null }
   }
   function bounded(value, maximum, label) {
     if (!Number.isInteger(value) || value < 1 || value > maximum) throw fault(400, label)
@@ -108,6 +108,12 @@ export async function openAccounts(data, secret, fault) {
         case 'limit':
           account.botLimit = bounded(body.botLimit, 100, 'El límite debe estar entre 1 y 100 sockets.')
           break
+        case 'seller':
+          if (!Number.isInteger(body.sellerLimit) || body.sellerLimit < 0 || body.sellerLimit > 1000) {
+            throw fault(400, 'Indica un cupo de venta entre 0 y 1000 tokens.')
+          }
+          account.sellerLimit = body.sellerLimit
+          break
         case 'delete':
           account.deleted = true
           break
@@ -171,6 +177,7 @@ export async function openAccounts(data, secret, fault) {
   return {
     login, authenticate, update, updateSelf, register, socialLogin,
     list: () => [...accounts.values()].filter(account => !account.deleted).map(summary),
-    canRun: username => !username || active(accounts.get(username))
+    canRun: username => !username || active(accounts.get(username)),
+    sellerLimit: username => active(accounts.get(username)) ? accounts.get(username).sellerLimit ?? 0 : 0
   }
 }

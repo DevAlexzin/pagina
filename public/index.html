@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#10101a">
   <title>Panel Princess</title>
   <link rel="stylesheet" href="/styles.css?v=15">
-  <script type="module" src="/app.js?v=15"></script>
+  <script type="module" src="/app.js?v=16"></script>
 </head>
 <body>
   <header class="topbar">
@@ -241,6 +241,7 @@
             <option value="create">Crear usuario</option>
             <option value="renew">Renovar acceso y actualizar límite</option>
             <option value="limit">Cambiar límite de sockets</option>
+            <option value="seller">Administrar vendedor</option>
             <option value="suspend">Suspender acceso</option>
             <option value="resume">Reactivar acceso</option>
             <option value="password">Cambiar contraseña</option>
@@ -254,6 +255,11 @@
           <div class="user-plan" id="user-plan">
             <div id="user-days-field"><label for="user-days">Días de acceso</label><input type="number" id="user-days" min="1" max="365" value="30"></div>
             <div><label for="user-limit">Límite de sockets</label><input type="number" id="user-limit" min="1" max="100" value="1"></div>
+          </div>
+          <div id="seller-limit-field" hidden>
+            <label for="seller-limit">Cupo total de tokens para ventas</label>
+            <input id="seller-limit" type="number" min="0" max="1000" step="1" value="0" disabled>
+            <small>Usa 0 para quitar el permiso de vender. El cupo no cambia el límite de sockets de la cuenta.</small>
           </div>
           <button class="primary" id="user-submit">Guardar usuario</button>
           <p class="status" id="user-status" role="status"></p>
@@ -350,6 +356,46 @@
             <p class="shop-note">Consulta la disponibilidad con el administrador. La tienda aún no procesa pagos en línea.</p>
             <button type="button" class="primary shop-action" data-report="premium">Solicitar Premium</button>
           </div>
+        </div>
+        <div class="card section-card" aria-labelledby="custom-sales-title">
+          <h2 id="custom-sales-title">Sockets personalizados</h2>
+          <div class="row-actions">
+            <button type="button" class="primary" data-report="personalized">Comprar socket personalizado</button>
+            <button type="button" class="secondary" id="open-seller">Vender mis sockets</button>
+          </div>
+          <p id="sales-status" class="status" role="status"></p>
+          <details class="management-details" id="sales-orders">
+            <summary>Mis entregas Premium</summary>
+            <p id="sales-received-empty">Aquí aparecen los sockets personalizados que te asignen.</p>
+            <ul id="sales-received" class="premium-token-list"></ul>
+          </details>
+          <details class="management-details" id="sales-seller">
+            <summary>Mis ventas</summary>
+            <p id="sales-loading" class="status">Cargando opciones de venta…</p>
+            <div id="sales-approval" hidden>
+              <p>Solicita acceso de vendedor para recibir un cupo de tokens Premium.</p>
+              <button type="button" class="secondary" data-report="seller">Solicitar acceso de vendedor</button>
+            </div>
+            <div id="sales-tools" hidden>
+              <p id="sales-quota"></p>
+              <form id="sales-form">
+                <label for="sale-buyer">Usuario del comprador</label>
+                <input id="sale-buyer" maxlength="32" autocapitalize="none" spellcheck="false" required>
+                <label for="sale-source">Copiar el diseño de uno de mis sockets <small>Opcional</small></label>
+                <select id="sale-source"><option value="">Sin diseño anterior</option></select>
+                <label for="sale-name">Nombre del socket entregado</label>
+                <input id="sale-name" maxlength="60" placeholder="Ej. Tienda Aurora" required>
+                <div class="user-plan">
+                  <div><label for="sale-price">Precio acordado</label><input type="number" id="sale-price" min="0.01" max="1000000" step="0.01" required></div>
+                  <div><label for="sale-currency">Moneda</label><select id="sale-currency"><option>USD</option><option>PEN</option><option>CLP</option><option>MXN</option><option>COP</option><option>EUR</option></select></div>
+                </div>
+                <p class="shop-note">Entrega después de acordar el pago con el cliente. El comprador recibe el token en esta tienda y vincula su propio número.</p>
+                <button type="submit" class="primary" id="sale-submit">Entregar socket Premium</button>
+              </form>
+            </div>
+            <ul id="sales-sent" class="premium-token-list"></ul>
+            <p id="sales-seller-status" class="status" role="status"></p>
+          </details>
         </div>
       </section>
       <section id="account-view" data-panel-view hidden aria-labelledby="account-title">
@@ -514,6 +560,20 @@
       <h2>Planes</h2><p>El plan Gratis tiene un cupo diario de descargas. Premium se activa con un token para tu cuenta. Las solicitudes se tramitan con el administrador.</p>
       <h2>Comunidad</h2><p>Usa el chat y los tickets con respeto. Evita publicar datos personales o de acceso.</p>
     </template>
+    <dialog class="card auth-dialog" id="sales-delivery" aria-labelledby="delivery-title">
+      <h2 id="delivery-title">Preparar socket Premium</h2>
+      <p id="delivery-name"></p>
+      <form id="sales-delivery-form">
+        <label for="delivery-owner">Tu número de propietario</label>
+        <input id="delivery-owner" type="tel" placeholder="+51 999 999 999" required>
+        <p>Tu socket guardará el diseño recibido. Puedes vincular WhatsApp después.</p>
+        <div class="row-actions">
+          <button type="submit" class="primary">Crear socket</button>
+          <button type="button" id="cancel-delivery" class="secondary">Cancelar</button>
+        </div>
+        <p id="delivery-status" class="status" role="status"></p>
+      </form>
+    </dialog>
     <dialog class="card auth-dialog" id="terms-dialog" aria-labelledby="terms-dialog-title"><h2 id="terms-dialog-title">Términos de uso</h2><div class="terms-copy"></div><form method="dialog"><button class="secondary">Cerrar</button></form></dialog>
     <dialog class="card auth-dialog" id="access-help-dialog" aria-labelledby="access-help-title"><h2 id="access-help-title"></h2><p id="access-help-message"></p><a class="secondary" href="https://whatsapp.com/channel/0029VbDliWE0wajqxByM2L2Q" target="_blank" rel="noopener noreferrer">Ir al canal oficial</a><form method="dialog"><button class="link-button">Cerrar</button></form></dialog>
     <dialog class="card signout-dialog" id="signout-dialog" aria-labelledby="signout-title">

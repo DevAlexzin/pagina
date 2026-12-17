@@ -93,3 +93,11 @@ Los clientes entran por la misma página con su usuario y contraseña. Solo pued
 Para vender cuentas, usa un servicio que se mantenga activo y monta un disco persistente para `DATA_DIR`. Ahí se guardan las cuentas, los vencimientos y las sesiones de WhatsApp. En Render Free, los procesos pueden dormirse y los datos locales pueden perderse al reiniciar o desplegar.
 
 Para preparar un socket personalizado, entra en **Mis sockets → Crear perfil sin vincular** y guarda el nombre y el número del propietario. Luego pulsa **Editar comandos** desde el perfil o la lista de sockets. Puedes escribir una respuesta, insertar la respuesta original o mencionar a quien escribe, y revisar la vista previa antes de guardar. Cuando se vincule WhatsApp, el socket usará las respuestas guardadas. Si ya está en marcha, reinícialo para aplicar los cambios.
+
+## Venta de sockets personalizados
+
+En **Tienda → Comprar socket personalizado**, el comprador envía los detalles del diseño al administrador. Se acuerda el pago por fuera del panel. El administrador puede luego entregar el diseño en **Tienda → Mis ventas**.
+
+Para habilitar a otra persona, el administrador abre **Usuarios y planes → Administrar vendedor** y asigna un cupo total de tokens para esa cuenta. Cada entrega registrada consume un token del cupo. Si el cupo es 0, la cuenta deja de emitir entregas. El permiso de vendedor y el cupo de sockets son independientes.
+
+El vendedor indica el usuario del comprador, el precio acordado y el nombre del socket. Puede copiar la foto y las respuestas de un socket propio. El comprador encuentra la entrega en **Tienda → Mis entregas Premium**, pulsa **Preparar socket** e indica su número de propietario. El socket se guarda en la cuenta del comprador, sujeto al cupo de esa cuenta. El comprador puede vincular WhatsApp después.

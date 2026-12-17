@@ -35,3 +35,27 @@ test('Premium tokens belong to an account, survive restart and can only be redee
   await reopened.revoke(revoked.id)
   await assert.rejects(reopened.verify(revoked.code, 'cliente'), { status: 409 })
 })
+
+test('a seller can use their quota once and only the buyer can claim the design', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'princess-sales-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const tokens = await openPremiumTokens(dir, fault)
+  const design = { name: 'Tienda Aurora', photo: '', commandStyles: [{ command: 'menu', template: 'Hola' }] }
+  const details = { seller: 'vendedor', requestId: 'sale-1', price: 1500, currency: 'PEN', design }
+
+  await assert.rejects(tokens.issueSale('comprador', details, () => 0), { status: 403 })
+  const sale = await tokens.issueSale('comprador', details, () => 1)
+  assert.equal(sale.code, undefined)
+  assert.deepEqual(await tokens.issueSale('comprador', details, () => 1), sale)
+  await assert.rejects(tokens.issueSale('comprador', { ...details, requestId: 'sale-2' }, () => 1), { status: 409 })
+  assert.deepEqual(await tokens.listSales('otra-cuenta', false), { received: [], sent: [] })
+  await assert.rejects(tokens.redeemDelivery(sale.id, 'vendedor', () => {}), { status: 409 })
+  await assert.rejects(tokens.redeemDelivery(sale.id, 'comprador', () => {
+    throw new Error('El perfil no pudo guardarse')
+  }), /no pudo guardarse/)
+
+  const reopened = await openPremiumTokens(dir, fault)
+  assert.deepEqual((await reopened.listSales('comprador', false)).received, [sale])
+  await reopened.redeemDelivery(sale.id, 'comprador', received => assert.deepEqual(received, design))
+  await assert.rejects(reopened.redeemDelivery(sale.id, 'comprador', () => {}), { status: 409 })
+})

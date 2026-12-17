@@ -32,15 +32,15 @@ const accounts = backup.accounts.map(account => {
     identity = { oauth: { provider, subject } }
   }
   if (account.deleted === true) return { username: account.username, deleted: true, ...identity }
-  const { username, salt, hash, botLimit, expiresAt, suspended } = account
+  const { username, salt, hash, botLimit, expiresAt, suspended, sellerLimit = 0 } = account
   const password = typeof salt === 'string' && /^[a-f0-9]{32}$/.test(salt) &&
     typeof hash === 'string' && /^[a-f0-9]{128}$/.test(hash)
   if ((!password && (!identity.oauth || salt !== undefined || hash !== undefined)) ||
       !Number.isSafeInteger(expiresAt) || expiresAt <= 0 || !Number.isInteger(botLimit) || botLimit < 1 || botLimit > 100 ||
-      typeof suspended !== 'boolean') {
+      typeof suspended !== 'boolean' || !Number.isInteger(sellerLimit) || sellerLimit < 0 || sellerLimit > 1000) {
     throw new Error('El respaldo contiene un plan o una credencial inválida.')
   }
-  return { username, ...identity, ...(password && { salt, hash }), botLimit, expiresAt, suspended, version: randomBytes(16).toString('hex') }
+  return { username, ...identity, ...(password && { salt, hash }), botLimit, expiresAt, suspended, sellerLimit, version: randomBytes(16).toString('hex') }
 })
 
 const ids = new Set()
@@ -53,6 +53,25 @@ for (const profile of backup.profiles) {
   ids.add(profile.id)
 }
 
+const premiumTokens = backup.premiumTokens ?? []
+const tokenIds = new Set()
+const validAccount = name => name === 'admin' || users.has(name)
+if (!Array.isArray(premiumTokens)) throw new Error('La lista de tokens Premium es inválida.')
+for (const { id, record } of premiumTokens) {
+  if (typeof id !== 'string' || !/^[0-9a-f]{64}$/.test(id) || tokenIds.has(id) ||
+      !validAccount(record?.username) || typeof record.suffix !== 'string' || !/^[A-Za-z0-9_-]{6}$/.test(record.suffix) ||
+      !Number.isSafeInteger(record.createdAt) ||
+      ![record.usedAt, record.revokedAt].every(value => value === null || Number.isSafeInteger(value))) {
+    throw new Error('El respaldo contiene un token Premium inválido.')
+  }
+  if (record.design && (!validAccount(record.seller) || typeof record.design.name !== 'string' ||
+      !Array.isArray(record.design.commandStyles) || !Number.isSafeInteger(record.price) || record.price < 1 ||
+      !['USD', 'PEN', 'CLP', 'MXN', 'COP', 'EUR'].includes(record.currency) ||
+      typeof record.requestId !== 'string' || !/^[a-f0-9-]{36}$/.test(record.requestId))) {
+    throw new Error('El respaldo contiene una venta inválida.')
+  }
+  tokenIds.add(id)
+}
 async function requireNewDestination() {
   try {
     await lstat(destination)
@@ -68,6 +87,11 @@ const temporary = await mkdtemp(join(dirname(destination), '.princess-restore-')
 try {
   const options = { mode: 0o600 }
   await writeFile(join(temporary, 'accounts.json'), JSON.stringify(accounts), options)
+  if (premiumTokens.length) {
+    const directory = join(temporary, 'premium-tokens')
+    await mkdir(directory, { mode: 0o700 })
+    for (const { id, record } of premiumTokens) await writeFile(join(directory, id + '.json'), JSON.stringify(record), options)
+  }
   for (const { expiresAt, ...profile } of backup.profiles) {
     const directory = join(temporary, profile.id)
     await mkdir(directory, { mode: 0o700 })

@@ -364,6 +364,12 @@ function validateCommandStyles(commandStyles) {
   }))
 }
 
+function socketName(value) {
+  const name = String(value || '').trim()
+  if (!name || name.length > 60 || /[\u0000-\u001f\u007f,;\\]/.test(name)) throw fault(400, 'Escribe un nombre de entre 1 y 60 caracteres, sin saltos de línea ni separadores de vCard.')
+  return name
+}
+
 async function api(req, res, path) {
   if (req.method === 'GET' && path === '/api/bots/auth/config') {
     return json(res, 200, { ...publicAuth.config, freeTrialDays, freeSocketLimit })
@@ -444,6 +450,44 @@ async function api(req, res, path) {
     await premiumTokens.verify(body.code, account?.username ?? 'admin')
     return json(res, 200, { valid: true })
   }
+  if (path === '/api/bots/sales') {
+    const seller = account?.username ?? 'admin'
+    const ownsDesign = bot => (bot.profile.account ?? null) === (account?.username ?? null)
+    if (req.method === 'GET') {
+      const sales = await premiumTokens.listSales(seller, admin)
+      const limit = admin ? null : accounts.sellerLimit(seller)
+      return json(res, 200, {
+        ...sales, limit,
+        sources: admin || limit > 0 ? [...bots.values()].filter(ownsDesign).map(({ profile }) => ({ id: profile.id, name: profile.name })) : []
+      })
+    }
+    if (req.method === 'POST') {
+      if (!admin && !accounts.sellerLimit(seller)) throw fault(403, 'El administrador debe habilitar tu cuenta como vendedor.')
+      const body = await readBody(req)
+      const username = typeof body.username === 'string' ? body.username.trim().toLowerCase() : ''
+      if (!username || username === seller || !accounts.canRun(username)) {
+        throw fault(400, 'Elige otra cuenta activa para recibir el socket.')
+      }
+      if (!Number.isSafeInteger(body.price) || body.price < 1 || body.price > 100_000_000 ||
+        !['USD', 'PEN', 'CLP', 'MXN', 'COP', 'EUR'].includes(body.currency)) {
+        throw fault(400, 'Indica el precio acordado y su moneda.')
+      }
+      if (typeof body.requestId !== 'string' || !/^[a-f0-9-]{36}$/.test(body.requestId)) {
+        throw fault(400, 'Vuelve a cargar la tienda e inténtalo otra vez.')
+      }
+      const source = body.sourceId ? bots.get(body.sourceId) : null
+      if (body.sourceId && (!source || !ownsDesign(source))) throw fault(404, 'No se encontró el socket que elegiste como diseño.')
+      const design = {
+        name: socketName(body.name),
+        photo: photoData(source?.profile.photo),
+        commandStyles: validateCommandStyles(source?.profile.commandStyles ?? [])
+      }
+      const sale = await premiumTokens.issueSale(username, {
+        seller, requestId: body.requestId, design, price: body.price, currency: body.currency
+      }, () => admin ? null : accounts.sellerLimit(seller))
+      return json(res, 201, sale)
+    }
+  }
   if (path === '/api/bots/chat') {
     const file = join(data, 'community.json')
     const readMessages = async () => {
@@ -492,7 +536,7 @@ async function api(req, res, path) {
     if (req.method === 'POST') {
       const body = await readBody(req)
       const message = typeof body.message === 'string' ? body.message.trim() : ''
-      if (!message || message.length > 1000 || !['problem', 'suggestion', 'premium'].includes(body.kind)) {
+      if (!message || message.length > 1000 || !['problem', 'suggestion', 'premium', 'personalized', 'seller'].includes(body.kind)) {
         throw fault(400, 'Escribe un mensaje válido de hasta 1000 caracteres.')
       }
       if (operations.has('reports')) throw fault(409, 'Ya hay un reporte en curso. Intenta de nuevo.')
@@ -525,6 +569,7 @@ async function api(req, res, path) {
     })
     return json(res, 200, {
       version: 1, createdAt: new Date().toISOString(), accounts: JSON.parse(backupAccounts),
+      premiumTokens: await premiumTokens.backup(),
       profiles: [...bots.values()].map(bot => ({ ...bot.profile, enabled: false, expiresAt: bot.expiresAt ?? null }))
     })
   }
@@ -612,12 +657,15 @@ async function api(req, res, path) {
       return json(res, 200, view(bot))
     }
     if (bot?.worker) throw fault(409, 'Detén el socket antes de editar su perfil.')
-    const name = String(body.name || '').trim()
-    if (!name || name.length > 60 || /[\u0000-\u001f\u007f,;\\]/.test(name)) throw fault(400, 'Escribe un nombre de entre 1 y 60 caracteres, sin saltos de línea ni separadores de vCard.')
     const plan = body.plan ?? (bot ? socketPlan(bot.profile) : 'free')
     if (!['free', 'premium'].includes(plan)) throw fault(400, 'Elige un plan válido.')
-    const redeemToken = !bot && plan === 'premium' && (body.premiumToken !== undefined || !admin)
-    if (!admin && (bot ? plan !== socketPlan(bot.profile) : plan === 'premium' && !body.premiumToken)) {
+    const delivery = body.premiumDelivery !== undefined
+    if (delivery && (bot || plan !== 'premium' || body.premiumToken !== undefined)) {
+      throw fault(400, 'Las entregas Premium se usan para crear un socket nuevo.')
+    }
+    const redeemToken = !bot && plan === 'premium' && (body.premiumToken !== undefined || !admin || delivery)
+    const name = delivery ? '' : socketName(body.name)
+    if (!admin && (bot ? plan !== socketPlan(bot.profile) : plan === 'premium' && !body.premiumToken && !delivery)) {
       throw fault(403, 'Necesitas un token para activar un socket Premium.')
     }
     const channel = channelUrl(body.channel)
@@ -633,10 +681,18 @@ async function api(req, res, path) {
       commandStyles: body.commandStyles === undefined ? bot?.profile.commandStyles ?? [] : validateCommandStyles(body.commandStyles), joinClientGroup: bot?.profile.joinClientGroup === true
     }
     if (redeemToken) {
-      await premiumTokens.redeem(body.premiumToken, account?.username ?? 'admin', async () => {
+      const buyer = account?.username ?? 'admin'
+      const savePremium = async design => {
         if (account && !accounts.canRun(account.username)) throw fault(403, 'Tu acceso ya no está activo.')
+        if (design) {
+          nextProfile.name = socketName(design.name)
+          nextProfile.photo = photoData(design.photo)
+          nextProfile.commandStyles = validateCommandStyles(design.commandStyles)
+        }
         await save(entry, nextProfile)
-      })
+      }
+      if (delivery) await premiumTokens.redeemDelivery(body.premiumDelivery, buyer, savePremium)
+      else await premiumTokens.redeem(body.premiumToken, buyer, savePremium)
     } else await save(entry, nextProfile)
     if (bot && previousDuration !== durationMinutes) {
       await bot.deadlineWrite

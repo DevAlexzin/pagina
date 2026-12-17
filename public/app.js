@@ -319,6 +319,7 @@ function showLogin(showAccess = true) {
   $('wizard-form').reset()
   $('account-tokens').replaceChildren()
   $('premium-admin-list').replaceChildren()
+  resetSales()
   $('user-list').replaceChildren()
   $('ticket-list').replaceChildren()
   $('community-messages').replaceChildren()
@@ -852,6 +853,7 @@ async function openPanel() {
   $('session-button').hidden = true
   $('dashboard').hidden = false
   showView(afterLogin)
+  if (afterLogin === 'shop-view') refreshSales().catch(error => status('sales-status', error.message, true))
   afterLogin = 'active-view'
   refreshCommandCount()
 }
@@ -900,6 +902,14 @@ function renderUserAction() {
   $('user-limit').required = withPlan
   $('user-days').disabled = !withDays
   $('user-limit').disabled = !withPlan
+  const withSeller = action === 'seller'
+  $('seller-limit-field').hidden = !withSeller
+  $('seller-limit').disabled = !withSeller
+  $('seller-limit').required = withSeller
+  if (withSeller) {
+    const user = userDirectory.find(user => user.username === $('user-name').value.trim().toLowerCase())
+    $('seller-limit').value = user?.sellerLimit ?? 0
+  }
 }
 
 let userDirectory = []
@@ -1000,6 +1010,9 @@ $('export-backup').addEventListener('click', async () => {
 })
 
 $('user-action').addEventListener('change', renderUserAction)
+$('user-name').addEventListener('change', () => {
+  if ($('user-action').value === 'seller') renderUserAction()
+})
 renderUserAction()
 $('user-form').addEventListener('submit', async event => {
   event.preventDefault()
@@ -1010,6 +1023,7 @@ $('user-form').addEventListener('submit', async event => {
     body.days = Number($('user-days').value)
   }
   if (action === 'create' || action === 'renew' || action === 'limit') body.botLimit = Number($('user-limit').value)
+  if (action === 'seller') body.sellerLimit = Number($('seller-limit').value)
   $('user-submit').disabled = true
   try {
     await request('/users', body)
@@ -1056,6 +1070,8 @@ for (const button of document.querySelectorAll('[data-view]')) {
     try {
       if (id === 'users-view') {
         await refreshUsers()
+      } else if (id === 'shop-view') {
+        await refreshSales()
       } else if (id === 'commands-view') {
         await showCommands(version)
       } else if (id === 'tickets-view') {
@@ -1073,7 +1089,7 @@ for (const button of document.querySelectorAll('[data-view]')) {
         }
       }
     } catch (error) {
-      const output = { 'commands-view': 'commands-status', 'users-view': 'user-status', 'tickets-view': 'tickets-status', 'chat-view': 'chat-status' }[id]
+      const output = { 'commands-view': 'commands-status', 'users-view': 'user-status', 'tickets-view': 'tickets-status', 'chat-view': 'chat-status', 'shop-view': 'sales-status' }[id]
       if (version === selection) status(output ?? 'account-status', error.message, true)
     }
   })
@@ -1629,13 +1645,22 @@ $('clear-account-photo').addEventListener('click', () => {
   try { localStorage.removeItem(avatarKey()); renderAccountPhoto() } catch {}
 })
 
-const reportNames = { problem: 'Reporte de problema', suggestion: 'Sugerencia', premium: 'Solicitud de Premium' }
+const reportNames = {
+  problem: 'Reporte de problema', suggestion: 'Sugerencia', premium: 'Solicitud de Premium',
+  personalized: 'Compra de socket personalizado', seller: 'Solicitud de acceso de vendedor'
+}
 let reportKind
 for (const reportButton of document.querySelectorAll('[data-report]')) {
   reportButton.addEventListener('click', () => {
     reportKind = reportButton.dataset.report
     $('report-title').textContent = reportNames[reportKind]
-    $('report-message').value = reportButton.hasAttribute('data-token-help') ? 'Necesito un token Premium nuevo para mi cuenta.' : reportKind === 'premium' ? 'Quiero consultar el plan de ' + $('shop-duration').textContent.slice(2) + '.' : ''
+    const duration = $('shop-duration').textContent.slice(2)
+    const messages = {
+      premium: 'Quiero consultar el plan de ' + duration + '.',
+      personalized: 'Quiero un socket personalizado con el plan de ' + duration + '. Mi diseño debe incluir: ',
+      seller: 'Quiero vender sockets personalizados. ¿Podemos acordar un cupo de tokens Premium?'
+    }
+    $('report-message').value = reportButton.hasAttribute('data-token-help') ? 'Necesito un token Premium nuevo para mi cuenta.' : messages[reportKind] ?? ''
     status('report-status')
     $('report-dialog').showModal()
     $('report-message').focus()
@@ -1646,13 +1671,14 @@ $('report-form').addEventListener('submit', async event => {
   event.preventDefault()
   const button = $('report-form').querySelector('[type="submit"]')
   const fromTickets = !$('tickets-view').hidden
-  const output = fromTickets ? 'tickets-status' : 'reports-status'
+  const stayInShop = !$('shop-view').hidden && ['personalized', 'seller'].includes(reportKind)
+  const output = stayInShop ? 'sales-status' : fromTickets ? 'tickets-status' : 'reports-status'
   button.disabled = true
   try {
     await request('/reports', { kind: reportKind, message: $('report-message').value })
     $('report-dialog').close()
-    if (!$('shop-view').hidden) showView('active-view')
-    if (!fromTickets) $('reports').open = true
+    if (!$('shop-view').hidden && !stayInShop) showView('active-view')
+    if (!fromTickets && !stayInShop) $('reports').open = true
     await refreshReports()
     status(output, 'Tu mensaje fue enviado.')
   } catch (error) {
@@ -1812,7 +1838,7 @@ async function refreshAccountTokens(version) {
     if (version !== selection) return
     const own = isAdmin ? records.filter(record => record.username === 'admin') : records
     renderPremiumTokens($('account-tokens'), own, false)
-    status('account-tokens-status', own.some(record => !record.usedAt && !record.revokedAt)
+    status('account-tokens-status', own.some(record => !record.usedAt && !record.revokedAt && !record.delivery)
       ? 'Si perdiste el código completo, solicita un reemplazo al administrador.' : '')
   } catch (error) {
     if (version === selection) status('account-tokens-status', error.message, true)
@@ -1853,6 +1879,145 @@ $('premium-copy').addEventListener('click', async () => {
     status('premium-admin-status', 'Token copiado.')
   } catch {
     status('premium-admin-status', 'Selecciona y copia el token manualmente.', true)
+  }
+})
+
+let saleRequestId = ''
+let selectedDelivery
+
+function resetSales() {
+  saleRequestId = ''
+  selectedDelivery = null
+  $('sales-delivery').close()
+  $('sales-form').reset()
+  $('sales-sent').replaceChildren()
+  $('sales-received').replaceChildren()
+  $('sales-received-empty').hidden = false
+  $('sales-seller').open = false
+  $('sales-orders').open = false
+  $('sales-loading').hidden = false
+  $('sales-approval').hidden = true
+  $('sales-tools').hidden = true
+  status('sales-status')
+  status('sales-seller-status')
+}
+
+function saleItem(sale, saleWasSent) {
+  const item = document.createElement('li')
+  const info = document.createElement('div')
+  const name = document.createElement('strong')
+  name.textContent = sale.name
+  const detail = document.createElement('small')
+  const price = new Intl.NumberFormat('es', { style: 'currency', currency: sale.currency, maximumFractionDigits: 2 }).format(sale.price / 100)
+  const state = sale.usedAt ? 'Activado' : sale.revokedAt ? 'Revocado' : 'Por activar'
+  detail.textContent = (saleWasSent ? 'Para ' + sale.username : 'De ' + sale.seller) + ' · ' + price + ' · ' + state
+  info.append(name, detail)
+  item.append(info)
+  if (!saleWasSent && !sale.usedAt && !sale.revokedAt) {
+    const activate = document.createElement('button')
+    activate.type = 'button'
+    activate.className = 'secondary'
+    activate.textContent = 'Preparar socket'
+    activate.setAttribute('aria-label', 'Preparar socket ' + sale.name)
+    activate.addEventListener('click', () => {
+      selectedDelivery = sale.id
+      $('delivery-name').textContent = sale.name
+      $('sales-delivery-form').reset()
+      status('delivery-status')
+      $('sales-delivery').showModal()
+      $('delivery-owner').focus()
+    })
+    item.append(activate)
+  }
+  return item
+}
+
+async function refreshSales() {
+  const session = token
+  const version = selection
+  const { received, sent, limit, sources } = await request('/sales')
+  if (session !== token || version !== selection) return
+  const canSell = limit === null || limit > 0
+  $('sales-loading').hidden = true
+  $('sales-approval').hidden = canSell
+  $('sales-tools').hidden = !canSell
+  $('sales-quota').textContent = limit === null ? 'Entregas administradas por Princess.' : `${sent.length} de ${limit} tokens asignados.`
+  $('sale-submit').disabled = !canSell || (limit !== null && sent.length >= limit)
+  const source = $('sale-source')
+  const previousSource = source.value
+  source.replaceChildren(new Option('Sin diseño anterior', ''), ...sources.map(item => new Option(item.name, item.id)))
+  if (sources.some(item => item.id === previousSource)) source.value = previousSource
+  $('sales-received').replaceChildren(...received.map(sale => saleItem(sale, false)))
+  $('sales-received-empty').hidden = received.length > 0
+  if (received.some(sale => !sale.usedAt && !sale.revokedAt)) $('sales-orders').open = true
+  $('sales-sent').replaceChildren(...sent.map(sale => saleItem(sale, true)))
+}
+
+$('open-seller').addEventListener('click', () => {
+  $('sales-seller').open = true
+  $('sales-seller').querySelector('summary').focus()
+})
+$('sales-form').addEventListener('input', () => { saleRequestId = '' })
+$('sales-form').addEventListener('submit', async event => {
+  event.preventDefault()
+  const session = token
+  const version = selection
+  const button = $('sale-submit')
+  if (button.disabled) return
+  button.disabled = true
+  saleRequestId ||= crypto.randomUUID()
+  status('sales-seller-status', 'Asignando token…')
+  try {
+    const sale = await request('/sales', {
+      requestId: saleRequestId,
+      username: $('sale-buyer').value,
+      sourceId: $('sale-source').value,
+      name: $('sale-name').value,
+      price: Math.round(Number($('sale-price').value) * 100),
+      currency: $('sale-currency').value
+    })
+    if (session !== token || version !== selection) return
+    saleRequestId = ''
+    $('sales-form').reset()
+    button.disabled = false
+    status('sales-seller-status', 'Entrega registrada. ' + sale.username + ' puede preparar el socket desde su tienda.')
+    await refreshSales()
+  } catch (error) {
+    if (session === token && version === selection) {
+      button.disabled = false
+      status('sales-seller-status', error.message, true)
+    }
+  }
+})
+
+$('cancel-delivery').addEventListener('click', () => $('sales-delivery').close())
+$('sales-delivery').addEventListener('cancel', event => {
+  if ($('cancel-delivery').disabled) event.preventDefault()
+})
+$('sales-delivery-form').addEventListener('submit', async event => {
+  event.preventDefault()
+  const session = token
+  const version = selection
+  const button = $('sales-delivery-form').querySelector('[type="submit"]')
+  if (!selectedDelivery || button.disabled) return
+  button.disabled = true
+  $('cancel-delivery').disabled = true
+  try {
+    const socket = await request('', {
+      plan: 'premium', premiumDelivery: selectedDelivery, owner: $('delivery-owner').value
+    })
+    if (session !== token || version !== selection) return
+    $('sales-delivery').close()
+    ++selection
+    showProfile(socket)
+    showView('editor-view')
+    status('profile-status', 'Diseño recibido. Ya puedes vincular WhatsApp o editar sus comandos.')
+    refreshList().catch(error => status('profile-status', error.message, true))
+  } catch (error) {
+    if (session === token && version === selection) status('delivery-status', error.message, true)
+  } finally {
+    button.disabled = false
+    $('cancel-delivery').disabled = false
   }
 })
 
