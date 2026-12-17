@@ -1736,7 +1736,8 @@ $('clear-account-photo').addEventListener('click', () => {
 
 const reportNames = {
   problem: 'Reporte de problema', suggestion: 'Sugerencia', premium: 'Solicitud de Premium',
-  personalized: 'Compra de socket personalizado', seller: 'Solicitud de acceso de vendedor'
+  personalized: 'Compra de socket personalizado', seller: 'Solicitud de acceso de vendedor',
+  'seller-quota': 'Compra de cupo adicional de vendedor'
 }
 let reportKind
 for (const reportButton of document.querySelectorAll('[data-report]')) {
@@ -1746,8 +1747,9 @@ for (const reportButton of document.querySelectorAll('[data-report]')) {
     const duration = $('shop-duration').textContent.slice(2)
     const messages = {
       premium: 'Quiero consultar el plan de ' + duration + '.',
-      personalized: 'Quiero un socket personalizado por ' + $('custom-socket-price').textContent + '. Mi diseño debe incluir: ',
-      seller: 'Quiero vender sockets personalizados. ¿Podemos acordar un cupo de tokens Premium?'
+      personalized: 'Quiero un socket Premium personalizado con el plan de ' + duration + '. Mi diseño debe incluir: ',
+      seller: 'Quiero solicitar acceso de vendedor por ' + $('seller-access-price').textContent + ' con un cupo de 5 sockets.',
+      'seller-quota': 'Quiero cotizar cupo adicional para vender. Cantidad de sockets que quiero añadir: '
     }
     $('report-message').value = reportButton.hasAttribute('data-token-help') ? 'Necesito un token Premium nuevo para mi cuenta.' : messages[reportKind] ?? ''
     status('report-status')
@@ -1760,7 +1762,7 @@ $('report-form').addEventListener('submit', async event => {
   event.preventDefault()
   const button = $('report-form').querySelector('[type="submit"]')
   const fromTickets = !$('tickets-view').hidden
-  const stayInShop = !$('shop-view').hidden && ['personalized', 'seller'].includes(reportKind)
+  const stayInShop = !$('shop-view').hidden && ['personalized', 'seller', 'seller-quota'].includes(reportKind)
   const output = stayInShop ? 'sales-status' : fromTickets ? 'tickets-status' : 'reports-status'
   button.disabled = true
   try {
@@ -1985,7 +1987,8 @@ function resetSales() {
   $('sales-seller').open = false
   $('sales-orders').open = false
   $('sales-loading').hidden = false
-  $('sales-approval').hidden = true
+  $('seller-access').hidden = true
+  $('seller-extra').hidden = true
   $('sales-tools').hidden = true
   status('sales-status')
   status('sales-seller-status')
@@ -2028,9 +2031,10 @@ async function refreshSales() {
   if (session !== token || version !== selection) return
   const canSell = limit === null || limit > 0
   $('sales-loading').hidden = true
-  $('sales-approval').hidden = canSell
+  $('seller-access').hidden = canSell
+  $('seller-extra').hidden = limit == null || !canSell
   $('sales-tools').hidden = !canSell
-  $('sales-quota').textContent = limit === null ? 'Entregas administradas por Princess.' : `${sent.length} de ${limit} tokens asignados.`
+  $('sales-quota').textContent = limit === null ? 'Entregas administradas por Princess.' : `${Math.max(0, limit - sent.length)} disponibles · ${sent.length} de ${limit} sockets entregados.`
   $('sale-submit').disabled = !canSell || (limit !== null && sent.length >= limit)
   const source = $('sale-source')
   const previousSource = source.value
@@ -2042,10 +2046,6 @@ async function refreshSales() {
   $('sales-sent').replaceChildren(...sent.map(sale => saleItem(sale, true)))
 }
 
-$('open-seller').addEventListener('click', () => {
-  $('sales-seller').open = true
-  $('sales-seller').querySelector('summary').focus()
-})
 $('sales-form').addEventListener('input', () => { saleRequestId = '' })
 $('sales-form').addEventListener('submit', async event => {
   event.preventDefault()

@@ -530,7 +530,7 @@ async function api(req, res, path) {
     if (req.method === 'POST') {
       const body = await readBody(req)
       const message = typeof body.message === 'string' ? body.message.trim() : ''
-      if (!message || message.length > 1000 || !['problem', 'suggestion', 'premium', 'personalized', 'seller'].includes(body.kind)) {
+      if (!message || message.length > 1000 || !['problem', 'suggestion', 'premium', 'personalized', 'seller', 'seller-quota'].includes(body.kind)) {
         throw fault(400, 'Escribe un mensaje válido de hasta 1000 caracteres.')
       }
       if (operations.has('reports')) throw fault(409, 'Ya hay un reporte en curso. Intenta de nuevo.')

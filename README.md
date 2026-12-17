@@ -96,8 +96,8 @@ El perfil de un socket Gratis solo permite editar el nombre. Su pantalla **Gesti
 
 ## Venta de sockets personalizados
 
-En **Tienda → Comprar socket personalizado**, el comprador ve el precio en dólares y envía los detalles del diseño al administrador. Se acuerda el pago por fuera del panel. El administrador puede luego entregar el diseño en **Tienda → Mis ventas**.
+En **Tienda → Socket Premium → Solicitar diseño personalizado**, el comprador elige el plan Premium y envía los detalles del diseño al administrador. Se acuerda el pago por fuera del panel. El administrador puede luego entregar el diseño en **Tienda → Mis ventas**.
 
-Quien quiera vender puede abrir **Tienda → Vender sockets personalizados → Solicitar acceso de vendedor**. Para habilitarlo, el administrador abre **Usuarios y planes → Administrar vendedor** y asigna un cupo total de tokens para esa cuenta. Cada entrega registrada consume un token del cupo. Si el cupo es 0, la cuenta deja de emitir entregas. El permiso de vendedor y el cupo de sockets son independientes.
+El acceso de vendedor cuesta **$10.07 USD** e incluye **5 entregas**. El usuario lo solicita en **Tienda → Vende sockets personalizados** y acuerda el pago con el administrador. Tras confirmar el pago, el administrador usa **Usuarios y planes → Activar vendedor con 5 sockets**. Cada entrega consume un lugar del cupo. El vendedor puede usar **Comprar cupo adicional** para pedir una cotización. Tras cobrarla, el administrador suma la cantidad comprada al cupo total en **Administrar vendedor**. Un cupo de 0 desactiva las entregas. El cupo de ventas es independiente del límite de sockets propios.
 
 El vendedor indica el usuario del comprador, el precio acordado y el nombre del socket. Puede copiar la foto y las respuestas de un socket propio. El comprador encuentra la entrega en **Tienda → Mis entregas Premium**, pulsa **Preparar socket** e indica su número de propietario. El socket se guarda en la cuenta del comprador, sujeto al cupo de esa cuenta. El comprador puede vincular WhatsApp después.

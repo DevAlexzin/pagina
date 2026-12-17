@@ -108,6 +108,11 @@ export async function openAccounts(data, secret, fault) {
         case 'limit':
           account.botLimit = bounded(body.botLimit, 100, 'El límite debe estar entre 1 y 100 sockets.')
           break
+        case 'seller-start':
+          if (!active(account)) throw fault(409, 'Elige una cuenta activa para habilitar las ventas.')
+          if (account.sellerLimit > 0) return summary(account)
+          account.sellerLimit = 5
+          break
         case 'seller':
           if (!Number.isInteger(body.sellerLimit) || body.sellerLimit < 0 || body.sellerLimit > 1000) {
             throw fault(400, 'Indica un cupo de venta entre 0 y 1000 tokens.')

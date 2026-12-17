@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#10101a">
   <title>Panel Princess</title>
-  <link rel="stylesheet" href="/styles.css?v=17">
-  <script type="module" src="/app.js?v=18"></script>
+  <link rel="stylesheet" href="/styles.css?v=18">
+  <script type="module" src="/app.js?v=19"></script>
 </head>
 <body>
   <header class="topbar">
@@ -241,6 +241,7 @@
             <option value="create">Crear usuario</option>
             <option value="renew">Renovar acceso y actualizar límite</option>
             <option value="limit">Cambiar límite de sockets</option>
+            <option value="seller-start">Activar vendedor con 5 sockets</option>
             <option value="seller">Administrar vendedor</option>
             <option value="suspend">Suspender acceso</option>
             <option value="resume">Reactivar acceso</option>
@@ -259,7 +260,7 @@
           <div id="seller-limit-field" hidden>
             <label for="seller-limit">Cupo total de tokens para ventas</label>
             <input id="seller-limit" type="number" min="0" max="1000" step="1" value="0" disabled>
-            <small>Usa 0 para quitar el permiso de vender. El cupo no cambia el límite de sockets de la cuenta.</small>
+            <small>Para una ampliación, suma los sockets comprados al cupo total. Usa 0 para quitar el permiso de vender.</small>
           </div>
           <button class="primary" id="user-submit">Guardar usuario</button>
           <p class="status" id="user-status" role="status"></p>
@@ -355,21 +356,16 @@
           <div><span class="eyebrow">Incluye</span><ul class="tick-list"><li>Acceso a los comandos Premium de Princess.</li><li>Sin el límite diario de descargas del plan Gratis.</li><li>Gestión desde tu perfil de socket.</li></ul>
             <p class="shop-note">Consulta la disponibilidad con el administrador. La tienda aún no procesa pagos en línea.</p>
             <button type="button" class="primary shop-action" data-report="premium">Solicitar Premium</button>
+            <button type="button" class="secondary shop-action" data-report="personalized">Solicitar diseño personalizado</button>
           </div>
         </div>
         <div class="card section-card" aria-labelledby="custom-sales-title">
-          <h2 id="custom-sales-title">Sockets personalizados</h2>
-          <div class="custom-sales-options">
-            <div class="shop-note">
-              <h3>Compra un socket a tu medida</h3>
-              <p><strong id="custom-socket-price">$10.07 USD</strong> por socket personalizado.</p>
-              <button type="button" class="primary" data-report="personalized">Comprar socket personalizado</button>
-            </div>
-            <div class="shop-note">
-              <h3>¿Quieres vender sockets personalizados?</h3>
-              <p>Solicita acceso de vendedor para crear y entregar tus propios diseños.</p>
-              <button type="button" class="secondary" id="open-seller">Vender sockets personalizados</button>
-            </div>
+          <h2 id="custom-sales-title">Vende sockets personalizados</h2>
+          <div class="shop-note">
+            <p><strong id="seller-access-price">$10.07 USD</strong> por el acceso de vendedor con <strong>5 sockets</strong> incluidos.</p>
+            <p>Puedes comprar cupo adicional. Consulta el costo con el administrador.</p>
+            <button type="button" class="primary shop-action" id="seller-access" data-report="seller" hidden>Solicitar acceso de vendedor</button>
+            <button type="button" class="secondary" id="seller-extra" data-report="seller-quota" hidden>Comprar cupo adicional</button>
           </div>
           <p id="sales-status" class="status" role="status"></p>
           <details class="management-details" id="sales-orders">
@@ -380,10 +376,6 @@
           <details class="management-details" id="sales-seller">
             <summary>Mis ventas</summary>
             <p id="sales-loading" class="status">Cargando opciones de venta…</p>
-            <div id="sales-approval" hidden>
-              <p>Solicita acceso de vendedor para recibir un cupo de tokens Premium.</p>
-              <button type="button" class="secondary" data-report="seller">Solicitar acceso de vendedor</button>
-            </div>
             <div id="sales-tools" hidden>
               <p id="sales-quota"></p>
               <form id="sales-form">
