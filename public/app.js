@@ -23,7 +23,9 @@ const expirationFormat = new Intl.DateTimeFormat('es', { dateStyle: 'medium', ti
 const themeButtons = document.querySelectorAll('[data-theme-choice]')
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme
-  $('theme-toggle').firstElementChild.className = 'icon ' + (theme === 'dark' ? 'icon-moon' : 'icon-sun')
+  for (const button of document.querySelectorAll('#theme-toggle, [data-toggle-theme]')) {
+    button.firstElementChild.className = 'icon ' + (theme === 'dark' ? 'icon-moon' : 'icon-sun')
+  }
   document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#08070a' : '#f7f5fc'
   for (const button of themeButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme))
@@ -194,7 +196,7 @@ async function request(path, body) {
     throw new Error(`La API del panel no respondió con el formato esperado (HTTP ${response.status}). Si Render estaba inactivo, espera un minuto y vuelve a intentar.`)
   })
   if (!response.ok) {
-    if (response.status === 401) {
+    if (response.status === 401 && path !== '/login') {
       showLogin()
       status('login-status', data.error, true)
     }
@@ -294,11 +296,15 @@ function showLogin(showAccess = true) {
   $('dashboard').hidden = true
   document.body.removeAttribute('data-panel-open')
   setMenu(false)
-  $('navigation').hidden = true
   $('menu-toggle').hidden = true
   $('session-button').hidden = true
-  $('access').hidden = !showAccess
-  $('landing').hidden = showAccess
+  if (showAccess) setAuthScreen('login')
+  else {
+    $('saved-access').hidden = true
+    $('access').hidden = true
+    $('landing').hidden = false
+    document.body.removeAttribute('data-auth-screen')
+  }
   $('public-nav').hidden = false
   $('public-access').hidden = false
   $('bottom-nav').hidden = true
@@ -312,6 +318,9 @@ function showLogin(showAccess = true) {
   $('account-tokens').replaceChildren()
   $('premium-admin-list').replaceChildren()
   $('user-list').replaceChildren()
+  $('ticket-list').replaceChildren()
+  $('community-messages').replaceChildren()
+  $('community-form').reset()
   renderBotList('active-bots', 'active-empty', [], true)
   currentSockets = []
   socketFilter = 'all'
@@ -618,10 +627,15 @@ function showProfile(next) {
   scheduleRefresh()
 }
 
-function setMenu(open) {
-  $('navigation').toggleAttribute('data-open', open)
+function updateMenuButton(open) {
   $('menu-toggle').setAttribute('aria-expanded', String(open))
   $('menu-toggle').setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú')
+}
+function setMenu(open) {
+  const drawer = $('navigation')
+  if (open && !drawer.open) drawer.showModal()
+  else if (!open && drawer.open) drawer.close()
+  updateMenuButton(drawer.open)
 }
 
 function showView(id) {
@@ -729,6 +743,8 @@ function renderAccountSummary() {
   $('session-name').textContent = username
   const initial = username[0].toUpperCase()
   $('session-initial').textContent = initial
+  $('drawer-avatar').textContent = initial
+  $('drawer-account').textContent = '@' + username
   $('hero-initial').textContent = initial
   $('hero-account').textContent = '@' + username
   $('account-initial').textContent = initial
@@ -761,6 +777,8 @@ async function openPanel() {
   $('users-nav').hidden = !admin
   showProfile(null)
   $('access').hidden = true
+  $('saved-access').hidden = true
+  document.body.removeAttribute('data-auth-screen')
   $('landing').hidden = true
   $('public-nav').hidden = true
   $('public-access').hidden = true
@@ -768,7 +786,6 @@ async function openPanel() {
   $('community-shortcut').hidden = false
   $('notifications').hidden = false
   document.body.setAttribute('data-panel-open', '')
-  $('navigation').hidden = false
   $('menu-toggle').hidden = false
   $('session-button').hidden = true
   $('dashboard').hidden = false
@@ -783,6 +800,7 @@ $('login').addEventListener('submit', async event => {
   if (button.disabled) return
   const username = $('username').value.trim()
   const password = $('token').value
+  const remember = $('remember-user').checked
   token = ''
   button.disabled = true
   button.textContent = 'Conectando…'
@@ -793,14 +811,16 @@ $('login').addEventListener('submit', async event => {
     token = session.admin ? password : session.token
     await openPanel()
     sessionStorage.setItem('princess-panel-key', token)
+    if (remember) rememberAccount(currentAccount?.username ?? 'admin')
     $('login').reset()
+    resetPasswordVisibility()
     status('login-status')
   } catch (error) {
     status('login-status', error.message, true)
     $('render-access').hidden = !apiOrigin || !/servidor|HTTP/.test(error.message)
   } finally {
     button.disabled = false
-    button.textContent = 'Entrar'
+    button.textContent = 'Iniciar sesión'
   }
 })
 function renderUserAction() {
@@ -939,21 +959,31 @@ $('user-form').addEventListener('submit', async event => {
   } finally { $('user-submit').disabled = false }
 })
 
-$('menu-toggle').addEventListener('click', () => setMenu(!$('navigation').hasAttribute('data-open')))
-const mobileNavigation = window.matchMedia('(max-width: 800px)')
-mobileNavigation.addEventListener('change', () => setMenu(false))
-document.addEventListener('pointerdown', event => {
-  const nav = $('navigation')
-  if (nav.hasAttribute('data-open') && !nav.contains(event.target) && !$('menu-toggle').contains(event.target)) setMenu(false)
+$('menu-toggle').addEventListener('click', () => setMenu(!$('navigation').open))
+$('drawer-close').addEventListener('click', () => setMenu(false))
+$('navigation').addEventListener('close', () => updateMenuButton($('navigation').open))
+$('navigation').addEventListener('click', event => {
+  if (event.target !== $('navigation')) return
+  const rect = $('navigation').getBoundingClientRect()
+  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) setMenu(false)
 })
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && $('navigation').hasAttribute('data-open')) {
-    setMenu(false)
-    $('menu-toggle').focus()
-  }
+function leaveForAccountPicker() {
+  rememberAccount(currentAccount?.username ?? 'admin')
+  showLogin(false)
+  setAuthScreen('saved')
+}
+function confirmSignOut() {
+  setMenu(false)
+  $('signout-dialog').returnValue = ''
+  $('signout-dialog').showModal()
+}
+$('logout').addEventListener('click', confirmSignOut)
+$('profile-logout').addEventListener('click', confirmSignOut)
+$('switch-account').addEventListener('click', leaveForAccountPicker)
+$('signout-dialog').addEventListener('close', () => {
+  if ($('signout-dialog').returnValue === 'confirm') leaveForAccountPicker()
+  else if (document.activeElement === document.body) $('menu-toggle').focus()
 })
-$('logout').addEventListener('click', () => showLogin(false))
-$('profile-logout').addEventListener('click', () => showLogin(false))
 for (const button of document.querySelectorAll('[data-view]')) {
   button.addEventListener('click', async () => {
     const id = button.dataset.view
@@ -966,6 +996,10 @@ for (const button of document.querySelectorAll('[data-view]')) {
         await refreshUsers()
       } else if (id === 'commands-view') {
         await showCommands(version)
+      } else if (id === 'tickets-view') {
+        await refreshReports()
+      } else if (id === 'chat-view') {
+        await refreshChat()
       } else if (id === 'account-view') {
         const { account } = await request('/account')
         if (version !== selection) return
@@ -977,7 +1011,8 @@ for (const button of document.querySelectorAll('[data-view]')) {
         }
       }
     } catch (error) {
-      if (version === selection) status(id === 'commands-view' ? 'commands-status' : id === 'users-view' ? 'user-status' : 'account-status', error.message, true)
+      const output = { 'commands-view': 'commands-status', 'users-view': 'user-status', 'tickets-view': 'tickets-status', 'chat-view': 'chat-status' }[id]
+      if (version === selection) status(output ?? 'account-status', error.message, true)
     }
   })
 }
@@ -1189,9 +1224,7 @@ $('refresh-network').addEventListener('click', () => {
 for (const button of document.querySelectorAll('[data-show-access]')) {
   button.addEventListener('click', () => {
     afterLogin = button.dataset.showAccess === 'shop' ? 'shop-view' : 'active-view'
-    $('landing').hidden = true
-    $('access').hidden = false
-    $('username').focus()
+    setAuthScreen(savedAccounts().length ? 'saved' : 'login')
     window.scrollTo(0, 0)
   })
 }
@@ -1208,6 +1241,7 @@ function toggleTheme() {
 }
 $('theme-toggle').addEventListener('click', toggleTheme)
 $('account-theme').addEventListener('click', toggleTheme)
+for (const button of document.querySelectorAll('[data-toggle-theme]')) button.addEventListener('click', toggleTheme)
 $('community-shortcut').addEventListener('click', () => {
   showView('active-view')
   $('community').scrollIntoView({ block: 'center' })
@@ -1554,30 +1588,39 @@ $('cancel-report').addEventListener('click', () => $('report-dialog').close())
 $('report-form').addEventListener('submit', async event => {
   event.preventDefault()
   const button = $('report-form').querySelector('[type="submit"]')
+  const fromTickets = !$('tickets-view').hidden
+  const output = fromTickets ? 'tickets-status' : 'reports-status'
   button.disabled = true
   try {
     await request('/reports', { kind: reportKind, message: $('report-message').value })
     $('report-dialog').close()
     if (!$('shop-view').hidden) showView('active-view')
-    $('reports').open = true
+    if (!fromTickets) $('reports').open = true
     await refreshReports()
-    status('reports-status', 'Tu mensaje fue enviado.')
+    status(output, 'Tu mensaje fue enviado.')
   } catch (error) {
-    status($('report-dialog').open ? 'report-status' : 'reports-status', error.message, true)
+    status($('report-dialog').open ? 'report-status' : output, error.message, true)
   } finally { button.disabled = false }
 })
 async function refreshReports() {
+  const session = token
   const reports = await request('/reports')
-  $('report-list').replaceChildren(...reports.map(report => {
-    const item = document.createElement('li')
-    const title = document.createElement('strong')
-    title.textContent = reportNames[report.kind] + (isAdmin ? ' · ' + report.author : '')
-    const message = document.createElement('p')
-    message.textContent = report.message
-    item.append(title, message)
-    return item
-  }))
-  if (!reports.length) status('reports-status', 'Aún no hay reportes.')
+  if (session !== token) return
+  for (const id of ['report-list', 'ticket-list']) {
+    $(id).replaceChildren(...reports.map(report => {
+      const item = document.createElement('li')
+      const title = document.createElement('strong')
+      title.textContent = reportNames[report.kind] + (isAdmin ? ' · ' + report.author : '')
+      const message = document.createElement('p')
+      message.textContent = report.message
+      item.append(title, message)
+      return item
+    }))
+  }
+  for (const [id, empty] of [['reports-status', 'Aún no hay reportes.'], ['tickets-status', 'Aún no hay tickets.']]) {
+    const current = $(id).textContent
+    if (!reports.length || !current || current === empty) status(id, reports.length ? '' : empty)
+  }
 }
 $('reports').addEventListener('toggle', () => {
   if ($('reports').open && token) refreshReports().catch(error => status('reports-status', error.message, true))
@@ -1754,4 +1797,151 @@ $('premium-copy').addEventListener('click', async () => {
   } catch {
     status('premium-admin-status', 'Selecciona y copia el token manualmente.', true)
   }
+})
+
+function savedAccounts() {
+  try {
+    const values = JSON.parse(localStorage.getItem('princess-saved-accounts') || '[]')
+    return Array.isArray(values) ? values.filter(name => typeof name === 'string' && /^[a-z0-9][a-z0-9_.-]{2,31}$/i.test(name)).slice(0, 8) : []
+  } catch { return [] }
+}
+
+function saveAccountNames(names) {
+  try { localStorage.setItem('princess-saved-accounts', JSON.stringify(names.slice(0, 8))) }
+  catch {}
+}
+
+function rememberAccount(username) {
+  saveAccountNames([username, ...savedAccounts().filter(name => name !== username)])
+}
+
+function resetPasswordVisibility(show = false) {
+  $('token').type = show ? 'text' : 'password'
+  $('password-peek').setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña')
+  $('password-peek').setAttribute('aria-pressed', String(show))
+}
+
+function setAuthScreen(screen, username) {
+  const accounts = savedAccounts()
+  const picker = screen === 'saved' && accounts.length > 0
+  closeErrorToast()
+  $('landing').hidden = true
+  $('access').hidden = picker
+  $('saved-access').hidden = !picker
+  $('saved-access-back').hidden = accounts.length === 0
+  document.body.setAttribute('data-auth-screen', '')
+  $('token').value = ''
+  resetPasswordVisibility()
+  status('login-status')
+  if (!picker) {
+    if (username !== undefined) $('username').value = username
+    $(username ? 'token' : 'username').focus()
+    return
+  }
+  const items = accounts.map(name => {
+    const row = document.createElement('li')
+    const choose = document.createElement('button')
+    choose.type = 'button'
+    choose.className = 'saved-account-choice'
+    const avatar = document.createElement('span')
+    avatar.className = 'drawer-avatar'
+    avatar.setAttribute('aria-hidden', 'true')
+    avatar.textContent = name[0].toUpperCase()
+    const copy = document.createElement('span')
+    const title = document.createElement('strong')
+    title.textContent = name
+    const description = document.createElement('small')
+    description.textContent = 'Perfil guardado'
+    copy.append(title, description)
+    choose.append(avatar, copy)
+    choose.addEventListener('click', () => setAuthScreen('login', name))
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.className = 'link-button'
+    remove.textContent = 'Quitar'
+    remove.setAttribute('aria-label', 'Quitar perfil guardado de ' + name)
+    remove.addEventListener('click', () => {
+      saveAccountNames(savedAccounts().filter(saved => saved !== name))
+      setAuthScreen('saved', '')
+    })
+    row.append(choose, remove)
+    return row
+  })
+  $('saved-account-list').replaceChildren(...items)
+  $('saved-access-title').focus()
+}
+
+$('other-account').addEventListener('click', () => setAuthScreen('login', ''))
+$('saved-access-back').addEventListener('click', () => setAuthScreen('saved'))
+$('password-peek').addEventListener('click', () => resetPasswordVisibility($('token').type === 'password'))
+for (const target of document.querySelectorAll('.terms-copy')) target.append($('terms-copy').content.cloneNode(true))
+for (const button of document.querySelectorAll('[data-terms]')) {
+  button.addEventListener('click', () => $('terms-dialog').showModal())
+}
+for (const button of document.querySelectorAll('[data-access-help]')) {
+  button.addEventListener('click', () => {
+    const password = button.dataset.accessHelp === 'password'
+    $('access-help-title').textContent = password ? 'Recuperar acceso' : 'Solicitar una cuenta'
+    $('access-help-message').textContent = password
+      ? 'Pide al administrador que restablezca tu contraseña. Si tienes una cuenta de cliente, indícale tu nombre de usuario.'
+      : 'El administrador crea las cuentas de Princess. Consulta en el canal oficial cómo solicitar acceso.'
+    $('access-help-dialog').showModal()
+  })
+}
+
+let chatLoading = false
+async function refreshChat() {
+  if (chatLoading) return
+  chatLoading = true
+  const session = token
+  try {
+    const messages = await request('/chat')
+    if (session !== token || $('chat-view').hidden) return
+    const list = $('community-messages')
+    if (list.lastElementChild?.dataset.messageId === messages.at(-1)?.id && list.children.length === messages.length && messages.length) return
+    list.replaceChildren(...messages.map(message => {
+      const item = document.createElement('li')
+      item.dataset.messageId = message.id
+      const title = document.createElement('strong')
+      title.textContent = '@' + message.author
+      const date = document.createElement('small')
+      date.textContent = expirationFormat.format(message.at)
+      const body = document.createElement('p')
+      body.textContent = message.text
+      item.append(title, date, body)
+      if (isAdmin) {
+        const remove = document.createElement('button')
+        remove.type = 'button'
+        remove.className = 'link-button danger'
+        remove.textContent = 'Retirar mensaje'
+        remove.addEventListener('click', async () => {
+          if (!confirm('¿Retirar este mensaje del chat?')) return
+          remove.disabled = true
+          try {
+            await request('/chat', { action: 'delete', id: message.id })
+            await refreshChat()
+          } catch (error) { status('chat-status', error.message, true) }
+          finally { remove.disabled = false }
+        })
+        item.append(remove)
+      }
+      return item
+    }))
+    if (messages.length) list.scrollTop = list.scrollHeight
+    status('chat-status', messages.length ? '' : 'Aún no hay mensajes.')
+  } finally { chatLoading = false }
+}
+setInterval(() => {
+  if (token && !$('chat-view').hidden) refreshChat().catch(error => status('chat-status', error.message, true, true))
+}, 4000)
+$('community-form').addEventListener('submit', async event => {
+  event.preventDefault()
+  const button = event.submitter
+  button.disabled = true
+  try {
+    await request('/chat', { text: $('community-message').value })
+    $('community-form').reset()
+    await refreshChat()
+  } catch (error) { status('chat-status', error.message, true) }
+  finally { button.disabled = false }
 })

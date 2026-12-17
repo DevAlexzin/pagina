@@ -423,6 +423,43 @@ async function api(req, res, path) {
     await premiumTokens.verify(body.code, account?.username ?? 'admin')
     return json(res, 200, { valid: true })
   }
+  if (path === '/api/bots/chat') {
+    const file = join(data, 'community.json')
+    const readMessages = async () => {
+      try { return JSON.parse(await readFile(file, 'utf8')) }
+      catch (error) { if (error.code === 'ENOENT') return []; throw error }
+    }
+    if (req.method === 'GET') return json(res, 200, await readMessages())
+    if (req.method === 'POST') {
+      const body = await readBody(req)
+      const removing = body.action === 'delete'
+      if (removing && !admin) throw fault(403, 'Solo el administrador puede retirar mensajes del chat.')
+      const text = typeof body.text === 'string' ? body.text.trim() : ''
+      if (!removing && (!text || text.length > 500)) throw fault(400, 'Escribe un mensaje de hasta 500 caracteres.')
+      if (operations.has('chat')) throw fault(409, 'El chat está ocupado. Intenta de nuevo.')
+      operations.add('chat')
+      try {
+        const messages = await readMessages()
+        const author = account?.username ?? 'admin'
+        let result, updated
+        if (removing) {
+          updated = messages.filter(message => message.id !== body.id)
+          if (updated.length === messages.length) throw fault(404, 'Mensaje no encontrado.')
+          result = { removed: true }
+        } else {
+          const at = Date.now()
+          if (messages.some(message => message.author === author && at - message.at < 3000)) {
+            throw fault(429, 'Espera unos segundos antes de enviar otro mensaje.')
+          }
+          result = { id: randomUUID(), author, text, at }
+          updated = [...messages, result].slice(-100)
+        }
+        await writeFile(file + '.tmp', JSON.stringify(updated), { mode: 0o600 })
+        await rename(file + '.tmp', file)
+        return json(res, removing ? 200 : 201, result)
+      } finally { operations.delete('chat') }
+    }
+  }
   if (path === '/api/bots/reports') {
     const file = join(data, 'reports.json')
     const readReports = async () => {
@@ -625,6 +662,8 @@ const assets = {
   '/countries.json': ['countries.json', 'application/json'],
   '/panel-icons.woff2': ['panel-icons.woff2', 'font/woff2'],
   '/outfit.woff2': ['outfit.woff2', 'font/woff2'],
+  '/princess-sticker.webp': ['princess-sticker.webp', 'image/webp'],
+  '/princess-menu-sticker.webp': ['princess-menu-sticker.webp', 'image/webp'],
   '/princess.jpg': ['princess.jpg', 'image/jpeg'],
   '/princess-avatar.png': ['princess-avatar.png', 'image/png']
 }

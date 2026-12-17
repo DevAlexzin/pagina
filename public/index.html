@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#10101a">
   <title>Panel Princess</title>
-  <link rel="stylesheet" href="/styles.css?v=12">
-  <script type="module" src="/app.js?v=12"></script>
+  <link rel="stylesheet" href="/styles.css?v=13">
+  <script type="module" src="/app.js?v=13"></script>
 </head>
 <body>
   <header class="topbar">
@@ -48,16 +48,26 @@
     </button>
     <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Abrir menú" aria-controls="navigation" aria-expanded="false" hidden><i class="icon icon-menu" aria-hidden="true"></i></button>
   </header>
-  <nav class="panel-navigation" id="navigation" aria-label="Secciones del panel" hidden>
-    <button type="button" data-view="active-view"><span class="nav-icon" aria-hidden="true">▦</span>Sockets activos</button>
-    <button type="button" data-view="bots-view"><span class="nav-icon" aria-hidden="true">▤</span>Todos mis sockets</button>
-    <button type="button" data-view="wizard-view" id="new-bot"><span class="nav-icon" aria-hidden="true">+</span>Crear socket</button>
-    <button type="button" data-view="commands-view"><span class="nav-icon nav-terminal" aria-hidden="true">›_</span>Comandos</button>
-    <button type="button" data-view="account-view"><span class="nav-icon" aria-hidden="true">◉</span>Mi perfil</button>
-    <button type="button" data-view="users-view" id="users-nav" hidden><span class="nav-icon" aria-hidden="true">♙</span>Usuarios y planes</button>
-    <button type="button" data-view="shop-view">Tienda</button>
-    <button type="button" id="logout"><span class="nav-icon" aria-hidden="true">⇥</span>Cerrar sesión</button>
-  </nav>
+  <dialog class="drawer" id="navigation" aria-labelledby="drawer-account">
+    <header class="drawer-header"><span class="drawer-avatar" id="drawer-avatar" aria-hidden="true"></span><div><strong id="drawer-account"></strong><small>Navegación</small></div><button type="button" class="round-action" id="drawer-close" aria-label="Cerrar menú" autofocus>×</button></header>
+    <nav class="drawer-body" aria-label="Secciones del panel">
+      <div class="drawer-grid">
+        <button class="drawer-card" data-accent="pink" type="button" data-view="shop-view"><span class="icon icon-store" aria-hidden="true"></span><strong>Store</strong><small>Token Premium</small></button>
+        <button class="drawer-card" data-accent="amber" type="button" data-view="tickets-view"><span class="icon icon-ticket" aria-hidden="true"></span><strong>Tickets</strong><small>Soporte y ayuda</small></button>
+        <button class="drawer-card" data-accent="green" type="button" data-view="account-view"><span class="icon icon-user" aria-hidden="true"></span><strong>Perfil</strong><small>Cuenta y tokens</small></button>
+        <button class="drawer-card" data-accent="blue" type="button" data-view="stickers-view"><span class="icon icon-sticker" aria-hidden="true"></span><strong>Stickers</strong><small>Paquetes públicos</small></button>
+        <button class="drawer-card" data-accent="violet" type="button" data-view="commands-view"><span class="icon icon-terminal" aria-hidden="true"></span><strong>Cmds</strong><small>Lista de comandos</small></button>
+        <button class="drawer-card" data-accent="cyan" type="button" data-view="changelog-view"><span class="icon icon-updates" aria-hidden="true"></span><strong>Changelog</strong><small>Novedades del sistema</small></button>
+        <button class="drawer-card" data-accent="violet" type="button" data-view="chat-view"><span class="icon icon-chat" aria-hidden="true"></span><strong>Chat</strong><small>Comunidad en vivo</small></button>
+        <button class="drawer-card" data-accent="gray" type="button" data-view="terms-view"><span class="icon icon-document" aria-hidden="true"></span><strong>Términos</strong><small>Condiciones de uso</small></button>
+      </div>
+      <a class="drawer-row channel-row" href="https://whatsapp.com/channel/0029VbDliWE0wajqxByM2L2Q" target="_blank" rel="noopener noreferrer"><span class="icon icon-channel" aria-hidden="true"></span><span><strong>Canal oficial</strong><small>Novedades y avisos</small></span><span class="icon icon-external" aria-hidden="true"></span></a>
+      <button class="drawer-row" type="button" id="users-nav" data-view="users-view" hidden><span class="icon icon-accounts" aria-hidden="true"></span>Usuarios y planes</button>
+      <button class="drawer-row" type="button" id="switch-account"><span class="icon icon-accounts" aria-hidden="true"></span>Cambiar cuenta</button>
+      <button class="drawer-row drawer-danger" type="button" id="logout"><span class="icon icon-logout" aria-hidden="true"></span>Salir de la cuenta</button>
+    </nav>
+    <footer class="drawer-footer"><span>Princess</span><span>Panel de sockets</span></footer>
+  </dialog>
   <main>
     <div id="landing">
       <section class="landing-hero" aria-labelledby="landing-title">
@@ -115,26 +125,60 @@
       </section>
       <section class="landing-cta card"><h2>Tu panel te está esperando</h2><p>Entra para administrar tus sockets y consultar tus opciones de acceso.</p><button type="button" class="white-button" data-show-access>⌂ Ir al panel</button></section>
     </div>
-    <section class="access card" id="access" hidden>
-      <div class="access-art" aria-hidden="true">
-        <span class="access-orbit"></span>
-        <span class="access-emblem">♛</span>
-      </div>
-      <div class="access-content">
-        <h1>Acceso al panel</h1>
-        <form id="login">
-          <label for="username">Usuario</label>
-          <input id="username" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32">
-          <label for="token">Contraseña</label>
-          <input id="token" type="password" required autocomplete="current-password">
-          <button class="primary" id="login-submit">Entrar</button>
-          <p class="status" id="login-status" aria-live="polite"></p>
-          <a class="render-access" id="render-access" href="https://pagina-dmiv.onrender.com" hidden>Abrir el panel directo en Render</a>
-        </form>
-      </div>
+    <section class="auth-card card" id="saved-access" hidden aria-labelledby="saved-access-title">
+      <button class="round-action auth-theme" type="button" data-toggle-theme aria-label="Cambiar tema"><span class="icon icon-moon" aria-hidden="true"></span></button>
+      <h1 id="saved-access-title" tabindex="-1">Continúa con tu cuenta</h1>
+      <p>Perfiles usados en este navegador</p>
+      <ul id="saved-account-list"></ul>
+      <button class="dashed-button" type="button" id="other-account">Iniciar en otra cuenta</button>
+    </section>
+    <section class="auth-card card" id="access" hidden aria-labelledby="access-title">
+      <button class="round-action auth-theme" type="button" data-toggle-theme aria-label="Cambiar tema"><span class="icon icon-moon" aria-hidden="true"></span></button>
+      <img class="auth-avatar" src="/princess-avatar.png" alt="">
+      <h1 id="access-title">Bienvenido</h1><p>Inicia sesión en Princess</p>
+      <button class="link-button" type="button" id="saved-access-back" hidden>‹ Perfiles usados</button>
+      <form id="login">
+        <label class="auth-input"><span class="icon icon-user" aria-hidden="true"></span><input id="username" aria-label="Usuario" placeholder="Usuario" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32"></label>
+        <div class="auth-input"><span class="icon icon-lock" aria-hidden="true"></span><input id="token" type="password" aria-label="Contraseña" placeholder="Contraseña" required autocomplete="current-password"><button type="button" class="auth-peek" id="password-peek" aria-label="Mostrar contraseña" aria-pressed="false"><span class="icon icon-eye" aria-hidden="true"></span></button></div>
+        <label class="checkbox-row auth-remember"><input id="remember-user" type="checkbox"> Recordar mi usuario</label>
+        <button class="white-button auth-submit" id="login-submit">Iniciar sesión</button>
+        <p class="status" id="login-status" aria-live="polite"></p>
+        <a class="render-access" id="render-access" href="https://pagina-dmiv.onrender.com" hidden>Abrir el panel directo en Render</a>
+      </form>
+      <p class="auth-terms">Consulta los <button class="link-button" type="button" data-terms>Términos y condiciones</button>.</p>
+      <div class="auth-support"><button class="link-button" type="button" data-access-help="password">¿Olvidaste tu contraseña?</button><button class="link-button" type="button" data-access-help="register">Solicitar una cuenta</button></div>
     </section>
     <div id="dashboard" hidden>
       <ul class="panel-notices" id="panel-notices" aria-label="Avisos de vencimiento" hidden></ul>
+      <section id="tickets-view" data-panel-view hidden aria-labelledby="tickets-title">
+        <span class="section-tag">Soporte</span><h1 id="tickets-title" tabindex="-1">Tickets</h1>
+        <div class="card section-card"><h2>Reportes y solicitudes</h2><p>Envía un problema a soporte o consulta los mensajes que ya enviaste.</p>
+          <div class="row-actions"><button class="primary" type="button" data-report="problem">Nuevo ticket</button><button class="secondary" type="button" data-report="suggestion">Enviar sugerencia</button></div>
+          <ul id="ticket-list" class="report-list"></ul><p id="tickets-status" class="status" role="status"></p>
+        </div>
+      </section>
+      <section id="stickers-view" data-panel-view hidden aria-labelledby="stickers-title">
+        <span class="section-tag">Biblioteca</span><h1 id="stickers-title" tabindex="-1">Stickers</h1><p>Descarga el paquete público de Princess en WebP.</p>
+        <div class="feature-grid two sticker-gallery">
+          <article class="card"><img src="/princess-sticker.webp" alt="Avatar de Princess" width="512" height="512"><h2>Avatar Princess</h2><a class="secondary" href="/princess-sticker.webp" download>Descargar sticker</a></article>
+          <article class="card"><img src="/princess-menu-sticker.webp" alt="Ilustración del menú Princess" width="512" height="512"><h2>Princess Menú</h2><a class="secondary" href="/princess-menu-sticker.webp" download>Descargar sticker</a></article>
+        </div>
+      </section>
+      <section id="changelog-view" data-panel-view hidden aria-labelledby="changelog-title">
+        <span class="section-tag">Actualizaciones</span><h1 id="changelog-title" tabindex="-1">Changelog</h1>
+        <div class="card section-card release-notes"><article><h2>Navegación y cuentas</h2><p>Menú lateral, perfiles usados en el navegador, tickets, chat y biblioteca de stickers.</p></article>
+        <article><h2>Países y tokens Premium</h2><p>Selector internacional, alertas de formulario y verificación de tokens en el asistente.</p></article>
+        <article><h2>Sockets Gratis y Premium</h2><p>Flujo de vinculación, filtros de sesiones y límite diario de descargas para Gratis.</p></article></div>
+      </section>
+      <section id="chat-view" data-panel-view hidden aria-labelledby="chat-title">
+        <span class="section-tag">Comunidad</span><h1 id="chat-title" tabindex="-1">Chat</h1>
+        <div class="card section-card"><p>Los mensajes se comparten con las cuentas activas del panel. Evita compartir códigos de vinculación, tokens o contraseñas.</p>
+          <ol id="community-messages" class="community-messages" aria-live="polite"></ol>
+          <form id="community-form"><label for="community-message">Mensaje</label><textarea id="community-message" maxlength="500" rows="2" required></textarea><button class="primary" type="submit">Enviar mensaje</button></form>
+          <p id="chat-status" class="status" role="status"></p>
+        </div>
+      </section>
+      <section id="terms-view" data-panel-view hidden aria-labelledby="terms-title"><h1 id="terms-title" tabindex="-1">Términos de uso</h1><div class="card section-card terms-copy"></div></section>
       <section class="card" id="commands-view" data-panel-view hidden aria-labelledby="commands-title">
         <h1 id="commands-title" tabindex="-1">Comandos</h1>
         <label for="command-bot">Socket</label>
@@ -431,6 +475,18 @@
         </div>
       </section>
     </div>
+    <template id="terms-copy">
+      <h2>Cuenta y vinculación</h2><p>Vincula únicamente números de WhatsApp que controlas o para los que tienes autorización. Protege tus credenciales y códigos.</p>
+      <h2>Planes</h2><p>El plan Gratis tiene un cupo diario de descargas. Premium se activa con un token para tu cuenta. Las solicitudes se tramitan con el administrador.</p>
+      <h2>Comunidad</h2><p>Usa el chat y los tickets con respeto. Evita publicar datos personales o de acceso.</p>
+    </template>
+    <dialog class="card auth-dialog" id="terms-dialog" aria-labelledby="terms-dialog-title"><h2 id="terms-dialog-title">Términos de uso</h2><div class="terms-copy"></div><form method="dialog"><button class="secondary">Cerrar</button></form></dialog>
+    <dialog class="card auth-dialog" id="access-help-dialog" aria-labelledby="access-help-title"><h2 id="access-help-title"></h2><p id="access-help-message"></p><a class="secondary" href="https://whatsapp.com/channel/0029VbDliWE0wajqxByM2L2Q" target="_blank" rel="noopener noreferrer">Ir al canal oficial</a><form method="dialog"><button class="link-button">Cerrar</button></form></dialog>
+    <dialog class="card signout-dialog" id="signout-dialog" aria-labelledby="signout-title">
+      <div class="signout-symbol" aria-hidden="true">!</div><h2 id="signout-title">¿Salir de la cuenta?</h2>
+      <p>Tu perfil quedará guardado en este navegador.</p>
+      <form method="dialog"><button class="primary" value="confirm">Salir</button><button class="secondary signout-cancel" value="cancel" autofocus>Cancelar</button></form>
+    </dialog>
     <dialog id="country-dialog" class="country-dialog" aria-labelledby="country-title">
       <header><div><h2 id="country-title">Elige el país</h2><p>Busca por nombre o código</p></div><button class="round-action" id="country-close" type="button" aria-label="Cerrar selector de países">×</button></header>
       <div class="country-search"><div class="country-search-field"><span class="icon icon-search" aria-hidden="true"></span><input id="country-search" type="search" placeholder="Buscar país… (ej. Colombia o 57)" aria-label="Buscar país por nombre o código"></div><p id="country-count" aria-live="polite"></p></div>

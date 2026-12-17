@@ -35,6 +35,12 @@ La tienda muestra las duraciones y permite enviar solicitudes de Premium al admi
 
 Ejecuta `npm test` para comprobar las reglas de planes. Con `PRINCESS_DIR=/ruta/a/Princess2 npm test` se comprueba también que el adaptador genera procesos válidos con el checkout indicado.
 
+## Navegación y cuentas
+
+El menú superior abre las secciones del panel y el canal oficial. Tickets usa los reportes existentes: cada cliente ve sus propias solicitudes, y el administrador puede verlas todas. El chat está disponible para cuentas activas. Conserva los últimos 100 mensajes en `DATA_DIR/community.json` y permite al administrador retirar mensajes.
+
+Al salir o cambiar de cuenta, el navegador puede recordar el nombre de usuario para volver a elegirlo. El selector no guarda contraseñas ni da acceso por sí solo. Las cuentas de cliente siguen siendo creadas por el administrador.
+
 ## Datos
 
 La configuración y la sesión de cada socket viven en `data/<id>/` o en el directorio definido en `DATA_DIR`. Conserva ese volumen entre despliegues y restringe su acceso. El panel no devuelve archivos de sesión a la interfaz. Los comandos de ejecución de código, modificación de archivos del host y exportación de credenciales quedan fuera del entorno gestionado por el panel. El adaptador se comprobó con la revisión de Princess2 indicada arriba.
