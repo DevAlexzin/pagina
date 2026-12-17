@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#10101a">
   <title>Panel Princess</title>
   <link rel="stylesheet" href="/styles.css?v=18">
-  <script type="module" src="/app.js?v=19"></script>
+  <script type="module" src="/app.js?v=20"></script>
 </head>
 <body>
   <header class="topbar">
@@ -353,20 +353,32 @@
             <p class="shop-base"><s id="shop-old-price">$3.00</s> <span id="shop-discount">−15%</span></p>
             <strong class="big-price" id="shop-price">$2.55</strong> <span id="shop-duration">/ 1 mes</span>
           </div>
-          <div><span class="eyebrow">Incluye</span><ul class="tick-list"><li>Acceso a los comandos Premium de Princess.</li><li>Sin el límite diario de descargas del plan Gratis.</li><li>Gestión desde tu perfil de socket.</li></ul>
-            <p class="shop-note">Consulta la disponibilidad con el administrador. La tienda aún no procesa pagos en línea.</p>
+          <div><span class="eyebrow">Incluye</span><ul class="tick-list"><li>Acceso a los comandos Premium de Princess.</li><li>Sin el límite diario de descargas del plan Gratis.</li><li>Personalización del perfil y las respuestas del socket.</li></ul>
+            <p class="shop-note">Acuerda el pago con el administrador. Al activar tu token, podrás personalizar tu socket desde <strong>Mis sockets</strong>.</p>
             <button type="button" class="primary shop-action" data-report="premium">Solicitar Premium</button>
-            <button type="button" class="secondary shop-action" data-report="personalized">Solicitar diseño personalizado</button>
           </div>
         </div>
-        <div class="card section-card" aria-labelledby="custom-sales-title">
-          <h2 id="custom-sales-title">Vende sockets personalizados</h2>
-          <div class="shop-note">
-            <p><strong id="seller-access-price">$10.07 USD</strong> por el acceso de vendedor con <strong>5 sockets</strong> incluidos.</p>
-            <p>Puedes comprar cupo adicional. Consulta el costo con el administrador.</p>
-            <button type="button" class="primary shop-action" id="seller-access" data-report="seller" hidden>Solicitar acceso de vendedor</button>
-            <button type="button" class="secondary" id="seller-extra" data-report="seller-quota" hidden>Comprar cupo adicional</button>
+        <section class="card shop-layout section-card" aria-labelledby="custom-sales-title">
+          <div>
+            <span class="eyebrow">Plan de vendedor</span>
+            <h2 id="custom-sales-title">Vende sockets personalizados</h2>
+            <p>Crea diseños de sockets Premium y entrégalos a tus clientes desde Princess.</p>
+            <p class="shop-base"><strong class="big-price" id="seller-access-price">$10.07</strong> <span>USD / mes</span></p>
           </div>
+          <div>
+            <span class="eyebrow">Incluye</span>
+            <ul class="tick-list">
+              <li>Cupo de 5 entregas de sockets Premium.</li>
+              <li>Reutiliza tus diseños, fotos y respuestas.</li>
+              <li>Define el precio de cada venta y revisa tus entregas.</li>
+            </ul>
+            <p class="shop-note">Coordina el pago y la renovación con el administrador. También puedes cotizar cupo adicional.</p>
+            <button type="button" class="primary shop-action" id="seller-access" data-report="seller" hidden>Solicitar acceso de vendedor</button>
+            <button type="button" class="primary shop-action" id="seller-manage" hidden>Gestionar ventas</button>
+            <button type="button" class="secondary shop-action" id="seller-extra" data-report="seller-quota" hidden>Comprar cupo adicional</button>
+          </div>
+        </section>
+        <div class="card section-card">
           <p id="sales-status" class="status" role="status"></p>
           <details class="management-details" id="sales-orders">
             <summary>Mis entregas Premium</summary>
@@ -473,7 +485,7 @@
           <fieldset data-wizard-step="3" hidden><label for="wizard-name">Nombre / etiqueta</label><input id="wizard-name" placeholder="Ej. Mi socket Princess" maxlength="60" required><div id="wizard-owner-field" hidden><label for="wizard-owner">Número del propietario <small>Opcional</small></label><input id="wizard-owner" type="tel" placeholder="Por defecto, el número del socket" disabled></div></fieldset>
           <fieldset data-wizard-step="4" hidden><p class="shop-note" id="wizard-review"></p></fieldset>
           <p id="wizard-status" class="status" role="status"></p>
-          <div class="wizard-actions"><button type="button" id="wizard-back" class="dashed-button" hidden>← Atrás</button><button id="wizard-save-profile" class="secondary" type="submit" hidden>Guardar sin vincular</button><button id="wizard-next" class="white-button" type="submit">Continuar →</button></div>
+          <div class="wizard-actions"><button type="button" id="wizard-back" class="dashed-button" hidden>← Atrás</button><button id="wizard-save-profile" class="secondary" type="submit" hidden>Personalizar antes de vincular</button><button id="wizard-next" class="white-button" type="submit">Continuar →</button></div>
         </form>
       </section>
       <section id="free-link-view" data-panel-view hidden aria-labelledby="free-link-title">
