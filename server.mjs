@@ -24,7 +24,7 @@ const lookups = new Map()
 const operations = new Set()
 const pairingTimeout = 150_000
 const minute = 60_000
-const maxDuration = 365 * 24 * 60
+const connectionMinutes = 30 * 24 * 60
 const phonePattern = /^[1-9]\d{9,14}$/
 const channelPattern = /^https:\/\/(?:www\.)?whatsapp\.com\/channel\/([a-z\d]{16,64})\/?(?:\?[^\s#]*)?$/i
 await mkdir(data, { recursive: true, mode: 0o700 })
@@ -111,14 +111,6 @@ async function hasSession(id) {
   try { return JSON.parse(await readFile(path, 'utf8')).registered === true } catch { return false }
 }
 
-function duration(value) {
-  if (value == null || value === '') return null
-  if (!Number.isInteger(value) || value < 1 || value > maxDuration) {
-    throw fault(400, 'La duración debe estar entre 1 minuto y 365 días.')
-  }
-  return value
-}
-
 function deadlinePath(id) {
   return join(data, id, 'deadline.json')
 }
@@ -179,7 +171,7 @@ function view(bot, showPhoto = true) {
   const { photo, enabled, commandStyles, ...profile } = bot.profile
   const plan = socketPlan(profile)
   return { ...profile, ...(showPhoto ? { photo, ...(plan === 'premium' && { commandStyles }), qr: bot.qr ?? '', code: bot.code, history: bot.history ?? [] } : {}), plan, state: expired(bot) ? 'expired' : bot.state, error: bot.error,
-    durationMinutes: profile.durationMinutes ?? null, expiresAt: bot.expiresAt ?? null, groupJoinStatus: bot.groupJoinStatus ?? null }
+    durationMinutes: connectionMinutes, expiresAt: bot.expiresAt ?? null, groupJoinStatus: bot.groupJoinStatus ?? null }
 }
 
 async function start(bot) {
@@ -243,12 +235,13 @@ async function start(bot) {
         bot.error = ''
         bot.state = 'connected'
         record(bot, 'Conectado a WhatsApp.')
-        if (profile.durationMinutes && bot.expiresAt == null) {
-          bot.expiresAt = Date.now() + profile.durationMinutes * minute
+        if (bot.expiresAt == null) {
+          bot.expiresAt = Date.now() + connectionMinutes * minute
           const path = deadlinePath(profile.id)
           bot.deadlineWrite = writeFile(path + '.tmp', String(bot.expiresAt), { mode: 0o600 })
             .then(() => rename(path + '.tmp', path))
             .catch(() => {
+              bot.expiresAt = null
               bot.error = 'No se pudo guardar el vencimiento. El socket se detuvo.'
               worker.kill()
             })
@@ -677,35 +670,36 @@ async function api(req, res, path) {
       if (plan !== 'free' || ['owner', 'photo', 'channel', 'durationMinutes', 'commandStyles', 'joinClientGroup'].some(field => body[field] !== undefined)) {
         throw fault(403, 'En el plan Gratis solo puedes cambiar el nombre del socket.')
       }
-      await save(bot, { ...bot.profile, name })
+      await save(bot, { ...bot.profile, name, durationMinutes: connectionMinutes })
       return json(res, 200, view(bot))
     }
     if (!admin && (bot ? plan !== socketPlan(bot.profile) : plan === 'premium' && !body.premiumToken && !delivery)) {
       throw fault(403, 'Necesitas un token para activar un socket Premium.')
     }
+    if (body.durationMinutes != null && body.durationMinutes !== '' && body.durationMinutes !== connectionMinutes) {
+      throw fault(403, 'El tiempo de conexión está fijado en 30 días.')
+    }
     if (!bot && plan === 'free') {
-      if (body.photo || body.channel || body.durationMinutes != null || body.commandStyles?.length || body.joinClientGroup) {
+      if (body.photo || body.channel || body.commandStyles?.length || body.joinClientGroup) {
         throw fault(403, 'La personalización del perfil requiere un socket Premium.')
       }
       const entry = { state: 'offline', code: '', error: '' }
       await save(entry, {
         id, name, plan, owner: '', photo: '', channel: '', account: account?.username ?? null,
-        channelId: '', phone: '', enabled: false, durationMinutes: null,
+        channelId: '', phone: '', enabled: false, durationMinutes: connectionMinutes,
         pairingMethod: 'code', commandStyles: [], joinClientGroup: false
       })
       bots.set(id, entry)
       return json(res, 201, view(entry))
     }
     const channel = channelUrl(body.channel)
-    const durationMinutes = duration(body.durationMinutes === undefined ? bot?.profile.durationMinutes : body.durationMinutes)
     const entry = bot ?? { state: 'offline', code: '', error: '' }
-    const previousDuration = bot?.profile.durationMinutes ?? null
     const nextProfile = {
       id, name, owner: phone(body.owner), photo: photoData(body.photo), channel, plan,
       pairingMethod: bot?.profile.pairingMethod ?? 'code',
       account: bot?.profile.account ?? account?.username ?? null,
       channelId: channel === bot?.profile.channel ? bot.profile.channelId : '',
-      phone: bot?.profile.phone || '', enabled: false, durationMinutes,
+      phone: bot?.profile.phone || '', enabled: false, durationMinutes: connectionMinutes,
       commandStyles: body.commandStyles === undefined ? bot?.profile.commandStyles ?? [] : validateCommandStyles(body.commandStyles), joinClientGroup: bot?.profile.joinClientGroup === true
     }
     if (redeemToken) {
@@ -722,11 +716,6 @@ async function api(req, res, path) {
       if (delivery) await premiumTokens.redeemDelivery(body.premiumDelivery, buyer, savePremium)
       else await premiumTokens.redeem(body.premiumToken, buyer, savePremium)
     } else await save(entry, nextProfile)
-    if (bot && previousDuration !== durationMinutes) {
-      await bot.deadlineWrite
-      await rm(deadlinePath(id), { force: true })
-      bot.expiresAt = null
-    }
     bots.set(id, entry)
     return json(res, bot ? 200 : 201, view(entry))
   } finally { operations.delete(lock) }
@@ -737,6 +726,7 @@ for (const id of await readdir(data)) {
   try {
     const profile = JSON.parse(await readFile(join(data, id, 'profile.json'), 'utf8'))
     if (profile.id !== id) continue
+    profile.durationMinutes = connectionMinutes
     const bot = { profile, state: 'offline', code: '', error: '', expiresAt: await readDeadline(id) }
     bot.history = await readFile(join(data, id, 'history.json'), 'utf8')
       .then(text => JSON.parse(text)).catch(() => [])

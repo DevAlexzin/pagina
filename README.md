@@ -53,9 +53,9 @@ El origen HTTPS configurado es `https://pagina-dmiv.onrender.com`. Para usar otr
 
 ## Tiempo de conexión y gestión
 
-En el perfil puedes indicar una duración en minutos, horas o días (hasta 365 días). Un campo vacío permite que el socket siga activo hasta detenerlo. El plazo empieza cuando WhatsApp confirma la primera conexión y se conserva al pausar, reconectar o reiniciar el servicio con almacenamiento persistente. Al vencer, se detiene el proceso. Volver a iniciarlo después del vencimiento abre otro período. Si cambias la duración, el nuevo plazo empieza en la siguiente conexión.
+Cada período de conexión dura 30 días desde que WhatsApp confirma la conexión. El plazo es fijo y se conserva al pausar, reconectar o reiniciar el servicio con almacenamiento persistente. Al vencer, se detiene el proceso. Volver a vincular después del vencimiento abre otro período. Los vencimientos ya guardados se respetan y los sockets sin fecha de vencimiento adquieren el plazo al conectarse de nuevo.
 
-En **Mis sockets** aparecen primero los conectados. Selecciona un socket para editarlo o eliminarlo. Editar un socket activo requiere detenerlo. Eliminar un socket borra sus datos y su sesión local. Para quitar también el dispositivo de la cuenta de WhatsApp, usa **Dispositivos vinculados** en el teléfono.
+En **Mis sockets** aparecen primero los conectados. Cada fila tiene una opción **Eliminar** que pide confirmación antes de borrar el perfil y su sesión local. Editar un socket activo requiere detenerlo. Para quitar también el dispositivo de la cuenta de WhatsApp, usa **Dispositivos vinculados** en el teléfono.
 
 ## Render
 
@@ -96,8 +96,8 @@ El perfil de un socket Gratis solo permite editar el nombre. Su pantalla **Gesti
 
 ## Venta de sockets personalizados
 
-En **Tienda → Comprar socket personalizado**, el comprador envía los detalles del diseño al administrador. Se acuerda el pago por fuera del panel. El administrador puede luego entregar el diseño en **Tienda → Mis ventas**.
+En **Tienda → Comprar socket personalizado**, el comprador ve el precio en dólares y envía los detalles del diseño al administrador. Se acuerda el pago por fuera del panel. El administrador puede luego entregar el diseño en **Tienda → Mis ventas**.
 
-Para habilitar a otra persona, el administrador abre **Usuarios y planes → Administrar vendedor** y asigna un cupo total de tokens para esa cuenta. Cada entrega registrada consume un token del cupo. Si el cupo es 0, la cuenta deja de emitir entregas. El permiso de vendedor y el cupo de sockets son independientes.
+Quien quiera vender puede abrir **Tienda → Vender sockets personalizados → Solicitar acceso de vendedor**. Para habilitarlo, el administrador abre **Usuarios y planes → Administrar vendedor** y asigna un cupo total de tokens para esa cuenta. Cada entrega registrada consume un token del cupo. Si el cupo es 0, la cuenta deja de emitir entregas. El permiso de vendedor y el cupo de sockets son independientes.
 
 El vendedor indica el usuario del comprador, el precio acordado y el nombre del socket. Puede copiar la foto y las respuestas de un socket propio. El comprador encuentra la entrega en **Tienda → Mis entregas Premium**, pulsa **Preparar socket** e indica su número de propietario. El socket se guarda en la cuenta del comprador, sujeto al cupo de esa cuenta. El comprador puede vincular WhatsApp después.

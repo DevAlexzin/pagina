@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#10101a">
   <title>Panel Princess</title>
-  <link rel="stylesheet" href="/styles.css?v=16">
-  <script type="module" src="/app.js?v=17"></script>
+  <link rel="stylesheet" href="/styles.css?v=17">
+  <script type="module" src="/app.js?v=18"></script>
 </head>
 <body>
   <header class="topbar">
@@ -359,9 +359,17 @@
         </div>
         <div class="card section-card" aria-labelledby="custom-sales-title">
           <h2 id="custom-sales-title">Sockets personalizados</h2>
-          <div class="row-actions">
-            <button type="button" class="primary" data-report="personalized">Comprar socket personalizado</button>
-            <button type="button" class="secondary" id="open-seller">Vender mis sockets</button>
+          <div class="custom-sales-options">
+            <div class="shop-note">
+              <h3>Compra un socket a tu medida</h3>
+              <p><strong id="custom-socket-price">$10.07 USD</strong> por socket personalizado.</p>
+              <button type="button" class="primary" data-report="personalized">Comprar socket personalizado</button>
+            </div>
+            <div class="shop-note">
+              <h3>¿Quieres vender sockets personalizados?</h3>
+              <p>Solicita acceso de vendedor para crear y entregar tus propios diseños.</p>
+              <button type="button" class="secondary" id="open-seller">Vender sockets personalizados</button>
+            </div>
           </div>
           <p id="sales-status" class="status" role="status"></p>
           <details class="management-details" id="sales-orders">
@@ -536,16 +544,9 @@
               <select id="socket-plan"><option value="free">Gratis</option><option value="premium">Premium</option></select>
               <label for="channel">Enlace del canal <small>Opcional</small></label>
               <input id="channel" type="url" placeholder="https://whatsapp.com/channel/…">
-              <label for="duration">Tiempo de conexión <small>Opcional</small></label>
-              <div class="duration-fields">
-                <input id="duration" type="number" min="1" step="1" placeholder="Sin límite" aria-describedby="duration-help">
-                <select id="duration-unit" aria-label="Unidad de tiempo">
-                  <option value="1">Minutos</option>
-                  <option value="60">Horas</option>
-                  <option value="1440" selected>Días</option>
-                </select>
-              </div>
-              <small class="field-note" id="duration-help">El tiempo empieza cuando el socket se conecta.</small>
+              <label for="duration">Tiempo de conexión</label>
+              <input id="duration" value="30 días" readonly aria-describedby="duration-help">
+              <small class="field-note" id="duration-help">El plazo comienza al conectar con WhatsApp.</small>
               </fieldset>
               <button class="primary" id="save">Guardar perfil</button>
             </fieldset>

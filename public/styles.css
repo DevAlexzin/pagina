@@ -317,7 +317,6 @@ textarea { min-height: 5rem; resize: vertical; }
 .photo-row small, .field-note { display: block; margin-top: .35rem; color: var(--muted); font-size: .75rem; }
 .avatar { display: grid; place-items: center; width: 4.2rem; aspect-ratio: 1; overflow: hidden; border-radius: .85rem; background: var(--soft); color: var(--accent); font-size: 1.7rem; font-weight: 750; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; grid-area: 1 / 1; }
-.duration-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5.5rem, auto); gap: .55rem; }
 .checkbox-row { display: flex; align-items: center; gap: .5rem; }
 .checkbox-row input { margin: 0; accent-color: var(--accent); }
 .channel-result, .profile-actions { display: flex; align-items: start; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }
@@ -624,6 +623,12 @@ body[data-panel-open] #session-name { display: none; }
 .shop-options small, #shop-discount { display: inline-block; border-radius: 1rem; padding: .15rem .4rem; background: var(--green-bg); color: var(--muted-green); font-size: .73rem; font-weight: 750; }
 .shop-base { margin-top: 1.7rem; }
 .shop-note { border: 1px solid var(--edge); border-radius: 1.3rem; margin: 1rem 0; padding: 1rem; background: var(--field); }
+.custom-sales-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
+.custom-sales-options .shop-note { display: flex; flex-direction: column; gap: .45rem; margin: 0; }
+.custom-sales-options .shop-note button { margin-top: auto; width: 100%; }
+@media (max-width: 620px) {
+  .custom-sales-options { grid-template-columns: 1fr; }
+}
 .shop-action { width: 100%; min-height: 3.4rem; margin-top: .25rem; }
 .account-layout { display: grid; grid-template-columns: minmax(16rem, 22.5rem) minmax(0, 1fr); gap: 1.9rem; }
 .account-layout h1 { margin: .45rem 0 1.5rem; font-size: 2.35rem; }

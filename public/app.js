@@ -707,10 +707,6 @@ function showProfile(next) {
   $('free-method').value = next?.pairingMethod || 'code'
   $('socket-plan').value = next?.plan || 'free'
   $('join-client-group').checked = next?.joinClientGroup === true
-  const minutes = next?.durationMinutes
-  const unit = !minutes || minutes % 1440 === 0 ? 1440 : minutes % 60 === 0 ? 60 : 1
-  $('duration-unit').value = unit
-  $('duration').value = minutes ? minutes / unit : ''
   $('photo').value = ''
   photo = next?.photo || ''
   status('profile-status')
@@ -759,6 +755,7 @@ async function openBot(id, statusId) {
 
 function renderBotList(id, empty, bots, activeOnly) {
   const list = $(id)
+  const output = activeOnly ? 'active-status' : 'bots-status'
   list.replaceChildren()
   list.hidden = bots.length === 0
   $(empty).hidden = bots.length > 0
@@ -779,7 +776,7 @@ function renderBotList(id, empty, bots, activeOnly) {
     detail.append(plan)
     if (bot.state === 'connected') {
       const description = document.createElement('small')
-      description.textContent = bot.expiresAt ? 'Se apaga el ' + expirationFormat.format(bot.expiresAt) : 'Sin límite de tiempo'
+      description.textContent = bot.expiresAt ? 'Se apaga el ' + expirationFormat.format(bot.expiresAt) : '30 días desde la conexión'
       detail.append(description)
     }
     const stateLabel = document.createElement('span')
@@ -791,7 +788,7 @@ function renderBotList(id, empty, bots, activeOnly) {
     button.className = 'secondary'
     button.textContent = bot.plan === 'premium' ? 'Ver perfil' : 'Gestionar'
     button.setAttribute('aria-label', (bot.plan === 'premium' ? 'Ver perfil de ' : 'Gestionar socket ') + bot.name)
-    button.addEventListener('click', () => openBot(bot.id, activeOnly ? 'active-status' : 'bots-status'))
+    button.addEventListener('click', () => openBot(bot.id, output))
     const actions = document.createElement('div')
     actions.className = 'socket-row-actions'
     actions.append(button)
@@ -804,6 +801,13 @@ function renderBotList(id, empty, bots, activeOnly) {
       commands.addEventListener('click', () => openSocketCommands(bot.id))
       actions.append(commands)
     }
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.className = 'secondary danger'
+    remove.textContent = 'Eliminar'
+    remove.setAttribute('aria-label', 'Eliminar socket ' + bot.name)
+    remove.addEventListener('click', () => deleteSocket(bot, remove, output))
+    actions.append(remove)
     item.append(icon, detail, stateLabel, actions)
     list.append(item)
   }
@@ -1176,8 +1180,7 @@ $('profile').addEventListener('submit', async event => {
       name: $('name').value,
       ...(premium && {
         owner: $('owner').value, channel: $('channel').value, photo,
-        ...(isAdmin && { plan: $('socket-plan').value }),
-        durationMinutes: $('duration').value === '' ? null : Number($('duration').value) * Number($('duration-unit').value)
+        ...(isAdmin && { plan: $('socket-plan').value })
       })
     })
     if (version === selection) {
@@ -1276,22 +1279,25 @@ $('edit').addEventListener('click', async () => {
     status('profile-status', error.message, true)
   } finally { $('edit').disabled = false }
 })
-$('delete').addEventListener('click', async () => {
-  if (!window.confirm(`¿Eliminar «${profile.name}» y su sesión guardada?`)) return
+async function deleteSocket(socket, button, output) {
+  if (!socket || button.disabled || !window.confirm(`¿Eliminar «${socket.name}» y su sesión guardada?`)) return
   const version = selection
-  $('delete').disabled = true
+  const session = token
+  button.disabled = true
   try {
-    await request('/' + profile.id + '/delete', {})
-    if (version === selection) {
+    await request('/' + socket.id + '/delete', {})
+    if (session !== token) return
+    if (version === selection && profile?.id === socket.id) {
       ++selection
       showProfile(null)
-      status('profile-status', 'Socket eliminado.')
     }
+    status(output, 'Socket eliminado.')
     await refreshList()
   } catch (error) {
-    if (version === selection) status('profile-status', error.message, true)
-  } finally { $('delete').disabled = false }
-})
+    if (session === token && version === selection) status(output, error.message, true)
+  } finally { button.disabled = false }
+}
+$('delete').addEventListener('click', event => deleteSocket(profile, event.currentTarget, 'profile-status'))
 setInterval(() => {
   if (!$('dashboard').hidden) refreshList().catch(() => {})
 }, 5000)
@@ -1740,7 +1746,7 @@ for (const reportButton of document.querySelectorAll('[data-report]')) {
     const duration = $('shop-duration').textContent.slice(2)
     const messages = {
       premium: 'Quiero consultar el plan de ' + duration + '.',
-      personalized: 'Quiero un socket personalizado con el plan de ' + duration + '. Mi diseño debe incluir: ',
+      personalized: 'Quiero un socket personalizado por ' + $('custom-socket-price').textContent + '. Mi diseño debe incluir: ',
       seller: 'Quiero vender sockets personalizados. ¿Podemos acordar un cupo de tokens Premium?'
     }
     $('report-message').value = reportButton.hasAttribute('data-token-help') ? 'Necesito un token Premium nuevo para mi cuenta.' : messages[reportKind] ?? ''
