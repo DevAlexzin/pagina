@@ -313,6 +313,7 @@ function showLogin(showAccess = true) {
   $('community-shortcut').hidden = true
   $('notifications').hidden = true
   $('users-nav').hidden = true
+  $('commands-nav').hidden = true
   for (const view of document.querySelectorAll('[data-panel-view]')) view.hidden = true
   $('user-form').reset()
   clearIssuedToken()
@@ -350,6 +351,15 @@ function preview() {
 function renderState() {
   const state = profile?.state ?? 'offline'
   const active = ['connecting', 'code', 'qr', 'connected'].includes(state)
+  const premium = profile?.plan === 'premium'
+  $('editor-view').dataset.plan = premium ? 'premium' : 'free'
+  for (const field of document.querySelectorAll('[data-premium-profile]')) field.hidden = !premium
+  $('premium-profile-fields').disabled = !premium
+  $('photo').disabled = !premium
+  $('profile-title').textContent = premium ? 'Perfil del socket' : profile ? 'Cambiar nombre' : 'Crear perfil sin vincular'
+  $('open-free-link').hidden = !profile || premium
+  $('edit').textContent = premium ? 'Editar perfil' : 'Editar nombre'
+  $('save').textContent = premium || !profile ? 'Guardar perfil' : 'Guardar nombre'
   $('page-title').textContent = profile?.name ?? 'Nuevo socket'
   $('connection-state').dataset.state = state
   $('connection-state').textContent = states[state]
@@ -392,7 +402,33 @@ function renderState() {
   $('code').textContent = profile?.code || ''
   $('lookup').disabled = !profile?.channel
   $('channel-id').textContent = profile?.channelId || ''
-  status('pair-status', profile?.error || (state === 'connecting' ? 'Esperando respuesta de WhatsApp…' : ''), Boolean(profile?.error), true)
+  if (premium) status('pair-status', profile?.error || (state === 'connecting' ? 'Esperando respuesta de WhatsApp…' : ''), Boolean(profile?.error), true)
+  else if (profile) renderFreeLink(state, active)
+}
+
+function renderFreeLink(state, active) {
+  const code = profile.code || ''
+  $('free-link-title').textContent = code ? 'Ingresa el código' : profile.qr ? 'Escanea el código QR' : state === 'connected' ? 'Socket vinculado' : 'Vincula tu socket'
+  $('free-link-name').textContent = profile.name
+  $('free-pair').hidden = active
+  $('free-request').disabled = active
+  $('free-code-panel').hidden = !code
+  $('free-qr-panel').hidden = !profile.qr
+  if (profile.qr) {
+    if ($('free-qr').getAttribute('src') !== profile.qr) $('free-qr').src = profile.qr
+  } else $('free-qr').removeAttribute('src')
+  if ($('free-code').textContent !== code) {
+    $('free-code').replaceChildren(...Array.from(code, value => {
+      const cell = document.createElement('span')
+      cell.textContent = value
+      if (value === '-') cell.className = 'code-divider'
+      return cell
+    }))
+  }
+  $('free-stop').hidden = !active
+  $('free-restart').hidden = !profile.phone || !['offline', 'connected'].includes(state)
+  $('free-reset').hidden = !profile.phone || active
+  status('free-link-status', profile.error || (state === 'connecting' ? 'Esperando respuesta de WhatsApp…' : ''), Boolean(profile.error), true)
 }
 
 function scheduleRefresh() {
@@ -407,7 +443,7 @@ function scheduleRefresh() {
       profile = next
       renderState()
     } catch (error) {
-      if (version === selection) status('pair-status', error.message, true, true)
+      if (version === selection) status(profile?.plan === 'free' ? 'free-link-status' : 'pair-status', error.message, true, true)
     }
     if (version === selection) scheduleRefresh()
   }, 1700)
@@ -576,6 +612,10 @@ async function loadCommandBot() {
   try {
     const bot = await request('/' + id)
     if (version !== commandLoad || page !== selection) return
+    if (bot.plan !== 'premium') {
+      $('command-form').hidden = true
+      return status('commands-status', 'Editar comandos requiere un socket Premium.', true)
+    }
     lastCommandSocket = id
     commandSocketState = bot.state
     for (const style of bot.commandStyles || []) addCommandStyle(style)
@@ -599,9 +639,9 @@ async function showCommands(version, socketId = lastCommandSocket) {
   select.disabled = true
   select.replaceChildren(new Option('Cargando sockets…', ''))
   await loadCommandBot()
-  const bots = await request('')
+  const bots = (await request('')).filter(bot => bot.plan === 'premium')
   if (version !== selection) return
-  select.replaceChildren(new Option(bots.length ? 'Elige un socket' : 'No hay sockets guardados', ''))
+  select.replaceChildren(new Option(bots.length ? 'Elige un socket Premium' : 'No hay sockets Premium', ''))
   select.disabled = bots.length === 0
   for (const bot of bots) select.add(new Option(bot.name, bot.id))
   if (bots.some(bot => bot.id === socketId)) select.value = socketId
@@ -609,6 +649,7 @@ async function showCommands(version, socketId = lastCommandSocket) {
   $('command-empty').hidden = bots.length > 0
   if (select.value) await loadCommandBot()
   else status('commands-status', bots.length ? 'Elige el socket que quieras editar.' : '')
+  if (!bots.length || version !== selection) return
   const catalog = await request('/commands')
   if (version !== selection) return
   commandCatalog = catalog
@@ -662,6 +703,8 @@ function showProfile(next) {
   $('channel').value = next?.channel || ''
   $('phone').value = next?.phone || ''
   $('pair-method').value = next?.pairingMethod || 'code'
+  $('free-phone').value = next?.phone || ''
+  $('free-method').value = next?.pairingMethod || 'code'
   $('socket-plan').value = next?.plan || 'free'
   $('join-client-group').checked = next?.joinClientGroup === true
   const minutes = next?.durationMinutes
@@ -691,7 +734,7 @@ function showView(id) {
   closeErrorToast()
   if (id !== 'users-view') clearIssuedToken()
   for (const view of document.querySelectorAll('[data-panel-view]')) view.hidden = view.id !== id
-  const section = ['editor-view', 'wizard-view'].includes(id) ? 'bots-view' : id
+  const section = ['editor-view', 'wizard-view', 'free-link-view'].includes(id) ? 'bots-view' : id
   for (const button of document.querySelectorAll('#navigation [data-view], #bottom-nav [data-view]')) {
     if (button.dataset.view === section) button.setAttribute('aria-current', 'page')
     else button.removeAttribute('aria-current')
@@ -708,7 +751,7 @@ async function openBot(id, statusId) {
     if (version !== selection) return
     showProfile(next)
     status(statusId)
-    showView('editor-view')
+    showView(next.plan === 'free' ? 'free-link-view' : 'editor-view')
   } catch (error) {
     if (version === selection) status(statusId, error.message, true)
   }
@@ -746,18 +789,21 @@ function renderBotList(id, empty, bots, activeOnly) {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'secondary'
-    button.textContent = 'Ver perfil'
-    button.setAttribute('aria-label', 'Ver perfil de ' + bot.name)
+    button.textContent = bot.plan === 'premium' ? 'Ver perfil' : 'Gestionar'
+    button.setAttribute('aria-label', (bot.plan === 'premium' ? 'Ver perfil de ' : 'Gestionar socket ') + bot.name)
     button.addEventListener('click', () => openBot(bot.id, activeOnly ? 'active-status' : 'bots-status'))
-    const commands = document.createElement('button')
-    commands.type = 'button'
-    commands.className = 'secondary'
-    commands.textContent = 'Editar comandos'
-    commands.setAttribute('aria-label', 'Editar comandos de ' + bot.name)
-    commands.addEventListener('click', () => openSocketCommands(bot.id))
     const actions = document.createElement('div')
     actions.className = 'socket-row-actions'
-    actions.append(button, commands)
+    actions.append(button)
+    if (bot.plan === 'premium') {
+      const commands = document.createElement('button')
+      commands.type = 'button'
+      commands.className = 'secondary'
+      commands.textContent = 'Editar comandos'
+      commands.setAttribute('aria-label', 'Editar comandos de ' + bot.name)
+      commands.addEventListener('click', () => openSocketCommands(bot.id))
+      actions.append(commands)
+    }
     item.append(icon, detail, stateLabel, actions)
     list.append(item)
   }
@@ -768,6 +814,7 @@ async function refreshList() {
   const bots = await request('')
   if (session !== token) return
   currentSockets = bots
+  $('commands-nav').hidden = !bots.some(bot => bot.plan === 'premium')
   botCount = bots.length
   const soon = timestamp => timestamp != null && timestamp > Date.now() && timestamp - Date.now() <= 3 * 86_400_000
   const notices = bots.filter(bot => soon(bot.expiresAt))
@@ -1121,16 +1168,21 @@ $('remove-photo').addEventListener('click', () => {
 $('profile').addEventListener('submit', async event => {
   event.preventDefault()
   const version = selection
+  if ($('profile-fields').disabled || $('save').disabled) return
   $('save').disabled = true
   try {
+    const premium = profile?.plan === 'premium'
     const next = await request(profile ? '/' + profile.id : '', {
-      name: $('name').value, owner: $('owner').value, channel: $('channel').value, photo,
-      ...(isAdmin ? { plan: $('socket-plan').value } : {}),
-      durationMinutes: $('duration').value === '' ? null : Number($('duration').value) * Number($('duration-unit').value)
+      name: $('name').value,
+      ...(premium && {
+        owner: $('owner').value, channel: $('channel').value, photo,
+        ...(isAdmin && { plan: $('socket-plan').value }),
+        durationMinutes: $('duration').value === '' ? null : Number($('duration').value) * Number($('duration-unit').value)
+      })
     })
     if (version === selection) {
       showProfile(next)
-      status('profile-status', next.phone ? 'Perfil guardado.' : 'Perfil guardado. Ya puedes editar sus comandos o vincular WhatsApp.')
+      status('profile-status', next.phone ? 'Perfil guardado.' : 'Perfil guardado. Ya puedes vincular WhatsApp.')
     }
     await refreshList()
   } catch (error) {
@@ -1139,36 +1191,48 @@ $('profile').addEventListener('submit', async event => {
 })
 
 async function pairBot(resetSession = false) {
-  if (!profile || $('request-code').disabled) return
+  const free = profile?.plan === 'free'
+  const requestButton = $(free ? 'free-request' : 'request-code')
+  const resetButton = $(free ? 'free-reset' : 'reset-session')
+  const output = free ? 'free-link-status' : 'pair-status'
+  if (!profile || requestButton.disabled) return
   const version = selection
-  $('request-code').disabled = true
-  $('reset-session').disabled = true
-  status('pair-status', 'Iniciando la vinculación…')
+  requestButton.disabled = true
+  resetButton.disabled = true
+  status(output, 'Iniciando la vinculación…')
   try {
     const next = await request('/' + profile.id + '/pair', {
-      phone: $('phone').value, method: $('pair-method').value,
-      joinClientGroup: $('join-client-group').checked,
+      phone: $(free ? 'free-phone' : 'phone').value,
+      method: $(free ? 'free-method' : 'pair-method').value,
+      ...(!free && { joinClientGroup: $('join-client-group').checked }),
       resetSession
     })
     if (version === selection) showProfile(next)
   } catch (error) {
     if (version === selection) {
       renderState()
-      status('pair-status', error.message, true)
+      status(output, error.message, true)
     }
   } finally {
-    $('reset-session').disabled = false
+    resetButton.disabled = false
   }
 }
-$('pair').addEventListener('submit', event => {
-  event.preventDefault()
-  void pairBot()
-})
-$('reset-session').addEventListener('click', () => {
-  if (!$('pair').reportValidity()) return
-  if (window.confirm('¿Reemplazar la sesión de WhatsApp de este socket? Su perfil y su tiempo de conexión se conservarán.')) {
-    void pairBot(true)
-  }
+for (const [form, reset] of [['pair', 'reset-session'], ['free-pair', 'free-reset']]) {
+  $(form).addEventListener('submit', event => {
+    event.preventDefault()
+    void pairBot()
+  })
+  $(reset).addEventListener('click', () => {
+    if (!$(form).reportValidity()) return
+    if (window.confirm('¿Reemplazar la sesión de WhatsApp de este socket? Su perfil y su tiempo de conexión se conservarán.')) {
+      void pairBot(true)
+    }
+  })
+}
+$('open-free-link').addEventListener('click', () => showView('free-link-view'))
+$('free-edit-name').addEventListener('click', () => {
+  showView('editor-view')
+  $('edit').click()
 })
 
 async function pauseBot() {
@@ -1179,23 +1243,27 @@ async function pauseBot() {
   return true
 }
 
-$('restart-bot').addEventListener('click', async () => {
-  if (!profile) return
-  const version = selection
-  $('restart-bot').disabled = true
-  try {
-    const next = await request('/' + profile.id + '/restart', {})
-    if (version === selection) showProfile(next)
-  } catch (error) {
-    if (version === selection) status('pair-status', error.message, true)
-  } finally { $('restart-bot').disabled = false }
-})
-$('stop').addEventListener('click', async () => {
-  $('stop').disabled = true
-  try { await pauseBot() } catch (error) {
-    status('pair-status', error.message, true)
-  } finally { $('stop').disabled = false }
-})
+for (const [stop, restart, output] of [['stop', 'restart-bot', 'pair-status'], ['free-stop', 'free-restart', 'free-link-status']]) {
+  $(restart).addEventListener('click', async () => {
+    if (!profile) return
+    const version = selection
+    $(restart).disabled = true
+    try {
+      const next = await request('/' + profile.id + '/restart', {})
+      if (version === selection) showProfile(next)
+    } catch (error) {
+      if (version === selection) status(output, error.message, true)
+    } finally { $(restart).disabled = false }
+  })
+  $(stop).addEventListener('click', async () => {
+    if (!profile) return
+    const version = selection
+    $(stop).disabled = true
+    try { await pauseBot() } catch (error) {
+      if (version === selection) status(output, error.message, true)
+    } finally { $(stop).disabled = false }
+  })
+}
 $('edit').addEventListener('click', async () => {
   $('edit').disabled = true
   try {
@@ -1243,12 +1311,14 @@ $('lookup').addEventListener('click', async () => {
     if (version === selection) renderState()
   }
 })
-$('copy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText($('code').textContent.replace('-', ''))
-    status('pair-status', 'Código copiado.')
-  } catch { status('pair-status', 'Puedes seleccionar y copiar el código manualmente.', true) }
-})
+for (const [button, code, output] of [['copy', 'code', 'pair-status'], ['free-copy', 'free-code', 'free-link-status']]) {
+  $(button).addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($(code).textContent.replace('-', ''))
+      status(output, 'Código copiado.')
+    } catch { status(output, 'Puedes seleccionar y copiar el código manualmente.', true) }
+  })
+}
 
 function renderSocketFilters() {
   const query = $('socket-search').value.trim().toLowerCase()
@@ -1361,6 +1431,10 @@ function showWizardStep(focus = true) {
   $('wizard-number').textContent = 'Paso ' + (wizardStep + 1)
   $('wizard-description').textContent = description
   $('wizard-back').hidden = wizardStep === 0
+  const premium = wizardChoice('wizard-plan') === 'premium'
+  $('wizard-owner-field').hidden = !premium
+  $('wizard-owner').disabled = !premium
+  $('wizard-save-profile').hidden = current !== '4' || !premium
   $('wizard-next').textContent = current === 'token' ? 'Verificar ◈' : current === '4' ? '↗ Generar vinculación' : 'Continuar →'
   $('wizard-review').textContent = `${$('wizard-name').value.trim()} · +${wizardNumber()} · ${wizardChoice('wizard-method') === 'qr' ? 'Código QR' : 'Código de vinculación'}`
   $('wizard-progress').style.setProperty('--wizard-progress', (100 * wizardStep / (steps.length - 1)) + '%')
@@ -1440,6 +1514,7 @@ $('wizard-form').addEventListener('submit', async event => {
   creatingSocket = true
   $('wizard-next').disabled = true
   $('wizard-back').disabled = true
+  $('wizard-save-profile').disabled = true
   try {
     if (current === 'token') {
       const code = $('wizard-token').value.trim()
@@ -1458,25 +1533,32 @@ $('wizard-form').addEventListener('submit', async event => {
       return status('wizard-status', 'Verifica el token Premium para continuar.', true)
     }
     created = await request('', {
-      name: $('wizard-name').value, owner: $('wizard-owner').value.trim() || number, plan,
-      ...(plan === 'premium' && { premiumToken: verifiedToken })
+      name: $('wizard-name').value, plan,
+      ...(plan === 'premium' && { owner: $('wizard-owner').value.trim() || number, premiumToken: verifiedToken })
     })
     verifiedToken = ''
     $('wizard-token').value = ''
     if (version !== selection) return
+    if (plan === 'premium' && event.submitter === $('wizard-save-profile')) {
+      showProfile(created)
+      showView('editor-view')
+      status('profile-status', 'Perfil Premium guardado. Ya puedes editar sus comandos o vincular WhatsApp.')
+      return
+    }
     const paired = await request('/' + created.id + '/pair', { phone: number, method })
     if (version === selection) {
       showProfile(paired)
-      showView('editor-view')
+      showView(paired.plan === 'free' ? 'free-link-view' : 'editor-view')
     }
   } catch (error) {
     if (version !== selection) return
     if (created) {
       showProfile(created)
-      $('phone').value = number
-      $('pair-method').value = wizardChoice('wizard-method')
-      showView('editor-view')
-      status('pair-status', error.message, true)
+      const free = created.plan === 'free'
+      $(free ? 'free-phone' : 'phone').value = number
+      $(free ? 'free-method' : 'pair-method').value = wizardChoice('wizard-method')
+      showView(free ? 'free-link-view' : 'editor-view')
+      status(free ? 'free-link-status' : 'pair-status', error.message, true)
     } else {
       if (current === '4' && wizardChoice('wizard-plan') === 'premium' && /token Premium/i.test(error.message)) {
         verifiedToken = ''
@@ -1489,6 +1571,7 @@ $('wizard-form').addEventListener('submit', async event => {
     creatingSocket = false
     $('wizard-next').disabled = false
     $('wizard-back').disabled = false
+    $('wizard-save-profile').disabled = false
     if (created && token) refreshList().catch(() => {})
   }
 })

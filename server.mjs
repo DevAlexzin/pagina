@@ -177,7 +177,8 @@ async function stopWorker(bot) {
 
 function view(bot, showPhoto = true) {
   const { photo, enabled, commandStyles, ...profile } = bot.profile
-  return { ...profile, ...(showPhoto ? { photo, commandStyles, qr: bot.qr ?? '', code: bot.code, history: bot.history ?? [] } : {}), plan: socketPlan(profile), state: expired(bot) ? 'expired' : bot.state, error: bot.error,
+  const plan = socketPlan(profile)
+  return { ...profile, ...(showPhoto ? { photo, ...(plan === 'premium' && { commandStyles }), qr: bot.qr ?? '', code: bot.code, history: bot.history ?? [] } : {}), plan, state: expired(bot) ? 'expired' : bot.state, error: bot.error,
     durationMinutes: profile.durationMinutes ?? null, expiresAt: bot.expiresAt ?? null, groupJoinStatus: bot.groupJoinStatus ?? null }
 }
 
@@ -590,6 +591,7 @@ async function api(req, res, path) {
     }
     if (bot && bots.get(id) !== bot) throw fault(404, 'El socket ya no existe.')
     if (bot && match[2] === 'commands') {
+      if (socketPlan(bot.profile) !== 'premium') throw fault(403, 'Editar comandos requiere un socket Premium.')
       await save(bot, { ...bot.profile, commandStyles: validateCommandStyles(body.commandStyles) })
       return json(res, 200, view(bot))
     }
@@ -622,7 +624,12 @@ async function api(req, res, path) {
         await rm(deadlinePath(id), { force: true })
         bot.expiresAt = null
       }
-      await save(bot, { ...bot.profile, phone: number, pairingMethod, enabled: true, joinClientGroup: body.joinClientGroup === true })
+      const free = socketPlan(bot.profile) === 'free'
+      await save(bot, {
+        ...bot.profile, phone: number, pairingMethod, enabled: true,
+        ...(free && !bot.profile.owner && { owner: number }),
+        joinClientGroup: free ? bot.profile.joinClientGroup === true : body.joinClientGroup === true
+      })
       await start(bot)
       return json(res, 202, view(bot))
     }
@@ -649,6 +656,7 @@ async function api(req, res, path) {
       return json(res, 200, view(bot))
     }
     if (bot && match[2] === 'channel') {
+      if (socketPlan(bot.profile) !== 'premium') throw fault(403, 'El canal personalizado requiere un socket Premium.')
       const url = channelUrl(body.channel)
       if (!url || url !== bot.profile.channel) throw fault(400, 'Guarda primero el enlace del canal.')
       const channelId = await getChannelId(url, canAccess)
@@ -665,8 +673,28 @@ async function api(req, res, path) {
     }
     const redeemToken = !bot && plan === 'premium' && (body.premiumToken !== undefined || !admin || delivery)
     const name = delivery ? '' : socketName(body.name)
+    if (bot && socketPlan(bot.profile) === 'free') {
+      if (plan !== 'free' || ['owner', 'photo', 'channel', 'durationMinutes', 'commandStyles', 'joinClientGroup'].some(field => body[field] !== undefined)) {
+        throw fault(403, 'En el plan Gratis solo puedes cambiar el nombre del socket.')
+      }
+      await save(bot, { ...bot.profile, name })
+      return json(res, 200, view(bot))
+    }
     if (!admin && (bot ? plan !== socketPlan(bot.profile) : plan === 'premium' && !body.premiumToken && !delivery)) {
       throw fault(403, 'Necesitas un token para activar un socket Premium.')
+    }
+    if (!bot && plan === 'free') {
+      if (body.photo || body.channel || body.durationMinutes != null || body.commandStyles?.length || body.joinClientGroup) {
+        throw fault(403, 'La personalización del perfil requiere un socket Premium.')
+      }
+      const entry = { state: 'offline', code: '', error: '' }
+      await save(entry, {
+        id, name, plan, owner: '', photo: '', channel: '', account: account?.username ?? null,
+        channelId: '', phone: '', enabled: false, durationMinutes: null,
+        pairingMethod: 'code', commandStyles: [], joinClientGroup: false
+      })
+      bots.set(id, entry)
+      return json(res, 201, view(entry))
     }
     const channel = channelUrl(body.channel)
     const durationMinutes = duration(body.durationMinutes === undefined ? bot?.profile.durationMinutes : body.durationMinutes)

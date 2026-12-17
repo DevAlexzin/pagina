@@ -642,7 +642,8 @@ body[data-panel-open] #session-name { display: none; }
 .account-details > div:last-child { border-right: 0; }
 .account-shortcuts { display: grid; gap: .65rem; align-content: start; }
 .account-shortcuts button { width: 100%; }
-#wizard-view { width: min(100%, 40rem); margin-inline: auto; padding-top: .3rem; }
+#wizard-view, #free-link-view, #editor-view[data-plan="free"] { width: min(100%, 40rem); margin-inline: auto; padding-top: .3rem; }
+#editor-view[data-plan="free"] .layout { grid-template-columns: minmax(0, 1fr); }
 .wizard-progress { display: flex; justify-content: space-between; position: relative; list-style: none; padding: 0; margin: 0 auto 1.9rem; max-width: 29rem; }
 .wizard-progress::before { content: ''; position: absolute; top: 50%; left: 1rem; right: 1rem; height: 2px; background: var(--edge); }
 .wizard-progress li { z-index: 1; display: grid; place-items: center; position: relative; border-radius: 50%; width: 2.65rem; aspect-ratio: 1; border: 2px solid var(--edge); background: var(--page); color: var(--muted); font-weight: 750; }
@@ -666,6 +667,12 @@ body[data-panel-open] #session-name { display: none; }
 .phone-fields label { margin: 0; }
 .wizard-actions { display: flex; gap: .65rem; margin-top: 1.3rem; }
 .wizard-actions button { flex: 1; min-height: 3.5rem; }
+#free-qr { display: block; max-width: 100%; height: auto; border-radius: .75rem; }
+#free-copy { width: 100%; margin-top: .85rem; }
+.free-code { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto repeat(4, minmax(0, 1fr)); gap: clamp(.2rem, 1vw, .55rem); }
+.free-code span { display: grid; place-items: center; min-width: 0; width: 100%; aspect-ratio: 1; border: 1px solid var(--accent); border-radius: .75rem; background: var(--soft); font-size: clamp(.9rem, 3vw, 1.3rem); font-weight: 750; }
+.free-code .code-divider { aspect-ratio: auto; border: 0; background: transparent; }
+#free-code-panel ol { padding-inline-start: 1.35rem; line-height: 1.65; color: var(--muted); }
 #qr-image { max-width: 100%; height: auto; border-radius: .75rem; }
 .site-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; justify-content: space-between; border-top: 1px solid var(--edge); color: var(--muted); font-size: .84rem; padding: 1.5rem max(1rem, calc((100% - 71.5rem)/2)) 2rem; }
 body[data-panel-open] .site-footer { padding-bottom: 6rem; }

@@ -20,12 +20,12 @@ Abre `http://127.0.0.1:3000` e ingresa el valor de `PANEL_TOKEN`. Usa una clave 
 
 ## Crear y vincular un socket
 
-1. En **Mis sockets**, elige **Agregar socket** y sigue el asistente. El número del propietario da permisos de dueño en el socket.
+1. En **Mis sockets**, elige **Agregar socket** y sigue el asistente. En Gratis, el número vinculado se usa como propietario del socket nuevo.
 2. En WhatsApp, abre **Dispositivos vinculados**. Escanea el QR o elige **Vincular con número de teléfono** para ingresar el código que aparece en el panel.
 3. Si guardaste un enlace, usa **Consultar ID del canal** con un socket conectado.
 4. Para editar un socket activo, detenlo, guarda los cambios y reinícialo con la misma sesión.
 
-Cada socket nuevo se crea en el plan Gratis por defecto. En el asistente puedes buscar el código de país por nombre, abreviatura o prefijo internacional. En **Usuarios y planes → Tokens Premium**, el administrador puede emitir un token de un solo uso para una cuenta activa. El código completo se muestra una sola vez para compartirlo en privado. El cliente lo verifica en el paso 4 del asistente Premium y se canjea cuando se guarda el socket. En **Perfil → Resumen** se muestran los últimos caracteres y el estado de cada token. El administrador también puede cambiar el plan de un socket existente cuando está detenido. Los perfiles creados antes de esta versión conservan sus permisos como Premium.
+Cada socket nuevo se crea en el plan Gratis por defecto. En el asistente puedes buscar el código de país por nombre, abreviatura o prefijo internacional. En **Usuarios y planes → Tokens Premium**, el administrador puede emitir un token de un solo uso para una cuenta activa. El código completo se muestra una sola vez para compartirlo en privado. El cliente lo verifica en el paso 4 del asistente Premium y se canjea cuando se guarda el socket. En **Perfil → Resumen** se muestran los últimos caracteres y el estado de cada token. Los perfiles anteriores a la introducción de los planes conservan sus permisos Premium.
 
 Gratis permite 10 intentos de descarga por socket al día, con reinicio a las 00:00 UTC. El límite se aplica en el proceso que ejecuta los comandos de WhatsApp y conserva el uso al reiniciar el socket. Los comandos marcados como Premium, los comandos NSFW y los comandos de IA y Blackbox se reservan para Premium. Premium conserva las reglas que Princess2 ya aplica a sus comandos. No hay un cupo diario adicional para ese plan.
 
@@ -92,7 +92,7 @@ Los clientes entran por la misma página con su usuario y contraseña. Solo pued
 
 Para vender cuentas, usa un servicio que se mantenga activo y monta un disco persistente para `DATA_DIR`. Ahí se guardan las cuentas, los vencimientos y las sesiones de WhatsApp. En Render Free, los procesos pueden dormirse y los datos locales pueden perderse al reiniciar o desplegar.
 
-Para preparar un socket personalizado, entra en **Mis sockets → Crear perfil sin vincular** y guarda el nombre y el número del propietario. Luego pulsa **Editar comandos** desde el perfil o la lista de sockets. Puedes escribir una respuesta, insertar la respuesta original o mencionar a quien escribe, y revisar la vista previa antes de guardar. Cuando se vincule WhatsApp, el socket usará las respuestas guardadas. Si ya está en marcha, reinícialo para aplicar los cambios.
+El perfil de un socket Gratis solo permite editar el nombre. Su pantalla **Gestionar** sirve para vincular WhatsApp y controlar la conexión. Para preparar un socket personalizado, elige **Premium** en **Mis sockets → Agregar socket**, verifica el token y selecciona **Guardar sin vincular** al final. Luego pulsa **Editar comandos** desde el perfil o la lista. Puedes revisar la vista previa antes de guardar y vincular WhatsApp más tarde. Si el socket ya está en marcha, reinícialo para aplicar los cambios.
 
 ## Venta de sockets personalizados
 
