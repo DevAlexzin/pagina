@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#10101a">
   <title>Panel Princess</title>
-  <link rel="stylesheet" href="/styles.css?v=10">
-  <script type="module" src="/app.js?v=10"></script>
+  <link rel="stylesheet" href="/styles.css?v=12">
+  <script type="module" src="/app.js?v=12"></script>
 </head>
 <body>
   <header class="topbar">
@@ -184,6 +184,21 @@
           <button class="primary" id="user-submit">Guardar usuario</button>
           <p class="status" id="user-status" role="status"></p>
         </form>
+        <details class="management-details" id="premium-admin">
+          <summary>Tokens Premium</summary>
+          <form id="premium-admin-form">
+            <label for="premium-username">Cuenta destinataria</label>
+            <input id="premium-username" autocapitalize="none" spellcheck="false" maxlength="32" required>
+            <button class="primary" type="submit">Generar token Premium</button>
+          </form>
+          <div id="premium-issued" class="shop-note" hidden>
+            <p>Comparte el token en privado con esa cuenta. El código completo solo se muestra aquí.</p>
+            <output id="premium-issued-code"></output>
+            <button class="secondary" type="button" id="premium-copy">Copiar</button>
+          </div>
+          <ul id="premium-admin-list" class="premium-token-list"></ul>
+          <p id="premium-admin-status" class="status" role="status"></p>
+        </details>
         <details class="management-details">
           <summary>Copias de seguridad</summary>
           <p>Descarga usuarios, planes y perfiles. Guarda el archivo en privado. Para recuperarlos, ejecuta <code>node scripts/restore-backup.mjs respaldo.json data-restaurada</code> y configura <code>DATA_DIR</code> con esa carpeta antes de arrancar. Los sockets restaurados requieren volver a vincular WhatsApp.</p>
@@ -278,7 +293,7 @@
               <dl class="account-details card"><div><dt>Cuenta</dt><dd id="account-type">Cliente</dd></div>
                 <div><dt>Tiempo restante</dt><dd id="account-time"></dd><small id="account-expiration"></small></div>
                 <div><dt>Sockets utilizados</dt><dd id="account-quota"></dd></div><div><dt>Estado</dt><dd class="live-label">Activo</dd></div></dl>
-              <div class="feature-grid two"><article class="card"><h2>Mis planes</h2><p id="account-plans"></p></article>
+              <div class="feature-grid two"><article class="card"><h2>Mis planes</h2><p id="account-plans"></p><ul id="account-tokens" class="premium-token-list"></ul><p id="account-tokens-status" class="status" role="status"></p></article>
                 <article class="card account-shortcuts"><h2>Atajos</h2><button class="secondary" data-view="shop-view" type="button">Tienda →</button><button class="secondary" data-view="bots-view" type="button">Mis sockets →</button><button class="secondary" data-report="problem" type="button">Soporte →</button></article></div>
             </div>
             <div id="account-settings" data-account-pane hidden>
@@ -305,16 +320,32 @@
           <fieldset data-wizard-step="0"><legend>Instancia</legend>
             <label class="wizard-option"><input type="radio" name="wizard-plan" value="free" checked><strong>♙ Socket gratis</strong><span>Gratis</span><ul class="tick-list"><li>Todo lo básico del socket</li><li>10 descargas diarias</li><li>Stickers, juegos y herramientas</li></ul></label>
             <label class="wizard-option"><input type="radio" name="wizard-plan" value="premium"><strong>♛ Socket Premium</strong><span>Premium</span><ul class="tick-list"><li>Sin el cupo de descargas Gratis</li><li>Comandos Premium de Princess</li></ul></label>
-            <p id="wizard-plan-hint" hidden>Solicita la activación Premium al administrador desde la tienda.</p>
+            <p id="wizard-plan-hint" hidden>Necesitas un token Premium de tu cuenta. Puedes solicitarlo en la tienda.</p>
           </fieldset>
           <fieldset data-wizard-step="1" hidden><label for="wizard-provider">Conexión</label><select id="wizard-provider"><option>Princess WA</option></select><label for="wizard-server">Servidor</label><select id="wizard-server"><option>Princess · Servidor principal</option></select></fieldset>
           <fieldset data-wizard-step="2" hidden>
-            <label for="wizard-phone">Número del socket</label>
-            <div class="phone-fields"><label>País<input id="wizard-country" type="tel" value="+57" maxlength="4" pattern="[+]?[1-9][0-9]{0,2}" required></label><label>Número<input id="wizard-phone" type="tel" placeholder="300 123 4567" required></label></div>
-            <small>Incluye el código de país de la cuenta que vas a vincular.</small>
+            <p class="field-label" id="wizard-phone-label">Número del socket</p>
+            <div id="wizard-phone-fields" class="phone-fields country-phone-fields" role="group" aria-labelledby="wizard-phone-label">
+              <div class="country-prefix">
+                <label for="wizard-country">País</label>
+                <div class="country-entry">
+                  <button type="button" id="country-open" class="country-open" aria-haspopup="dialog" aria-label="Elegir país">🌐 <span aria-hidden="true">⌄</span></button>
+                  <span aria-hidden="true">+</span><input id="wizard-country" type="tel" inputmode="numeric" maxlength="4" placeholder="57" aria-describedby="wizard-phone-hint wizard-phone-error">
+                </div>
+              </div>
+              <div class="country-national"><label for="wizard-phone">Número</label><input id="wizard-phone" type="tel" inputmode="tel" placeholder="300 123 4567" aria-describedby="wizard-phone-hint wizard-phone-error"></div>
+            </div>
+            <small id="wizard-phone-hint">Toca 🌐 para elegir tu país de la lista o escribe el código.</small>
+            <p id="wizard-phone-error" class="status phone-error" role="status"></p>
             <p class="field-label">Cómo quieres vincularlo</p>
             <label class="wizard-option compact"><input type="radio" name="wizard-method" value="qr"><strong>▦ Código QR</strong><small>Escanéalo desde el dispositivo del socket.</small></label>
             <label class="wizard-option compact"><input type="radio" name="wizard-method" value="code" checked><strong># Código de 8 caracteres</strong><small>Introdúcelo en el dispositivo del socket.</small></label>
+          </fieldset>
+          <fieldset data-wizard-step="token" hidden>
+            <label for="wizard-token">Token de acceso</label>
+            <div class="wizard-token-entry"><input id="wizard-token" type="password" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Token Premium…" required><button class="round-action" type="button" id="wizard-token-clear" aria-label="Borrar token">×</button></div>
+            <small>Al verificar, comprobaremos que el token esté disponible para tu cuenta.</small>
+            <p class="shop-note">¿Perdiste el token? Revisa <button class="link-button" type="button" data-view="account-view">Mi cuenta</button> o <button class="link-button" type="button" data-report="premium" data-token-help>solicita al administrador que lo reemita</button>.</p>
           </fieldset>
           <fieldset data-wizard-step="3" hidden><label for="wizard-name">Nombre / etiqueta</label><input id="wizard-name" placeholder="Ej. Mi socket Princess" maxlength="60" required><label for="wizard-owner">Número del propietario <small>Opcional</small></label><input id="wizard-owner" type="tel" placeholder="Por defecto, el número del socket"></fieldset>
           <fieldset data-wizard-step="4" hidden><p class="shop-note" id="wizard-review"></p></fieldset>
@@ -400,6 +431,11 @@
         </div>
       </section>
     </div>
+    <dialog id="country-dialog" class="country-dialog" aria-labelledby="country-title">
+      <header><div><h2 id="country-title">Elige el país</h2><p>Busca por nombre o código</p></div><button class="round-action" id="country-close" type="button" aria-label="Cerrar selector de países">×</button></header>
+      <div class="country-search"><div class="country-search-field"><span class="icon icon-search" aria-hidden="true"></span><input id="country-search" type="search" placeholder="Buscar país… (ej. Colombia o 57)" aria-label="Buscar país por nombre o código"></div><p id="country-count" aria-live="polite"></p></div>
+      <div id="country-results" class="country-results"></div>
+    </dialog>
     <dialog id="account-dialog" class="card">
       <form id="account-form"><h2 id="account-dialog-title"></h2><p id="account-dialog-description"></p>
         <label for="current-password">Contraseña actual</label><input id="current-password" type="password" autocomplete="current-password" required>
@@ -460,5 +496,10 @@
     <form id="help-form"><input id="help-input" aria-label="Pregunta sobre Princess" placeholder="Pregunta sobre Princess…" maxlength="300" required><button class="round-action" type="submit" aria-label="Enviar pregunta">↑</button></form>
   </aside>
   <button class="help-toggle round-action" id="help-toggle" type="button" aria-label="Abrir ayuda" aria-controls="help-panel" aria-expanded="false">✦</button>
+  <div id="error-toast" class="error-toast" popover="manual" hidden>
+    <span class="error-toast-icon" aria-hidden="true">!</span>
+    <div class="error-toast-copy"><strong id="error-toast-title"></strong><p id="error-toast-message"></p></div>
+    <button id="error-toast-close" type="button" aria-label="Cerrar notificación">×</button>
+  </div>
 </body>
 </html>

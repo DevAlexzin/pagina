@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { openAccounts } from './accounts.mjs'
 import { listCommands, prepareRuntime } from './runtime.mjs'
 import { socketPlan } from './socket-plan.mjs'
+import { openPremiumTokens } from './premium-tokens.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const data = resolve(process.env.DATA_DIR || join(root, 'data'))
@@ -32,6 +33,7 @@ function fault(status, message) {
 }
 
 const accounts = await openAccounts(data, secret, fault)
+const premiumTokens = await openPremiumTokens(data, fault)
 
 function phone(value) {
   const parsed = String(value || '').trim().replace(/^[+]|[ ()-]/g, '')
@@ -400,6 +402,27 @@ async function api(req, res, path) {
     }
   }
   if (req.method === 'GET' && path === '/api/bots') return json(res, 200, [...bots.values()].filter(canAccess).map(bot => view(bot, false)))
+  if (path === '/api/bots/premium-tokens') {
+    if (req.method === 'GET') return json(res, 200, await premiumTokens.list(account?.username ?? null))
+    if (req.method === 'POST') {
+      if (!admin) throw fault(403, 'Solo el administrador puede gestionar los tokens Premium.')
+      const body = await readBody(req)
+      if (body.action === 'revoke') {
+        await premiumTokens.revoke(body.id)
+        return json(res, 200, { revoked: true })
+      }
+      const username = typeof body.username === 'string' ? body.username.trim().toLowerCase() : ''
+      if (!username || (username !== 'admin' && !accounts.canRun(username))) {
+        throw fault(400, 'Elige una cuenta activa para emitir el token.')
+      }
+      return json(res, 201, await premiumTokens.issue(username))
+    }
+  }
+  if (req.method === 'POST' && path === '/api/bots/premium-tokens/verify') {
+    const body = await readBody(req)
+    await premiumTokens.verify(body.code, account?.username ?? 'admin')
+    return json(res, 200, { valid: true })
+  }
   if (path === '/api/bots/reports') {
     const file = join(data, 'reports.json')
     const readReports = async () => {
@@ -535,19 +558,28 @@ async function api(req, res, path) {
     if (!name || name.length > 60 || /[\u0000-\u001f\u007f,;\\]/.test(name)) throw fault(400, 'Escribe un nombre de entre 1 y 60 caracteres, sin saltos de línea ni separadores de vCard.')
     const plan = body.plan ?? (bot ? socketPlan(bot.profile) : 'free')
     if (!['free', 'premium'].includes(plan)) throw fault(400, 'Elige un plan válido.')
-    if (!admin && plan !== (bot ? socketPlan(bot.profile) : 'free')) throw fault(403, 'Un administrador debe activar el plan Premium.')
+    const redeemToken = !bot && plan === 'premium' && (body.premiumToken !== undefined || !admin)
+    if (!admin && (bot ? plan !== socketPlan(bot.profile) : plan === 'premium' && !body.premiumToken)) {
+      throw fault(403, 'Necesitas un token para activar un socket Premium.')
+    }
     const channel = channelUrl(body.channel)
     const durationMinutes = duration(body.durationMinutes === undefined ? bot?.profile.durationMinutes : body.durationMinutes)
     const entry = bot ?? { state: 'offline', code: '', error: '' }
     const previousDuration = bot?.profile.durationMinutes ?? null
-    await save(entry, {
+    const nextProfile = {
       id, name, owner: phone(body.owner), photo: photoData(body.photo), channel, plan,
       pairingMethod: bot?.profile.pairingMethod ?? 'code',
       account: bot?.profile.account ?? account?.username ?? null,
       channelId: channel === bot?.profile.channel ? bot.profile.channelId : '',
       phone: bot?.profile.phone || '', enabled: false, durationMinutes,
       commandStyles: body.commandStyles === undefined ? bot?.profile.commandStyles ?? [] : validateCommandStyles(body.commandStyles), joinClientGroup: bot?.profile.joinClientGroup === true
-    })
+    }
+    if (redeemToken) {
+      await premiumTokens.redeem(body.premiumToken, account?.username ?? 'admin', async () => {
+        if (account && !accounts.canRun(account.username)) throw fault(403, 'Tu acceso ya no está activo.')
+        await save(entry, nextProfile)
+      })
+    } else await save(entry, nextProfile)
     if (bot && previousDuration !== durationMinutes) {
       await bot.deadlineWrite
       await rm(deadlinePath(id), { force: true })
@@ -590,6 +622,7 @@ const assets = {
   '/': ['index.html', 'text/html'],
   '/app.js': ['app.js', 'text/javascript'],
   '/styles.css': ['styles.css', 'text/css'],
+  '/countries.json': ['countries.json', 'application/json'],
   '/panel-icons.woff2': ['panel-icons.woff2', 'font/woff2'],
   '/outfit.woff2': ['outfit.woff2', 'font/woff2'],
   '/princess.jpg': ['princess.jpg', 'image/jpeg'],

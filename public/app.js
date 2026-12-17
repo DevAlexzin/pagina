@@ -203,9 +203,86 @@ async function request(path, body) {
   return data
 }
 
-function status(id, message = '', error = false) {
-  $(id).textContent = message
-  $(id).dataset.error = String(error)
+const errorToast = $('error-toast')
+const toastTitle = $('error-toast-title')
+const toastMessage = $('error-toast-message')
+const toastClose = $('error-toast-close')
+const toastDuration = 6500
+const numberWarning = 'Ingresa el código de país y el número del socket.'
+let toastTimer
+let toastReturnFocus
+let handlingInvalid = false
+
+function closeErrorToast(restoreFocus = false) {
+  clearTimeout(toastTimer)
+  const hadFocus = document.activeElement === toastClose
+  if (typeof errorToast.hidePopover === 'function') errorToast.hidePopover()
+  errorToast.hidden = true
+  if (restoreFocus && hadFocus && toastReturnFocus?.getClientRects().length) {
+    toastReturnFocus.focus({ preventScroll: true })
+  }
+}
+
+function showErrorToast(title, message, announce = true) {
+  if (!errorToast.hidden && toastTitle.textContent === title && toastMessage.textContent === message) return
+  closeErrorToast()
+  toastReturnFocus = document.activeElement
+  const host = document.querySelector('dialog[open]') ?? document.body
+  host.append(errorToast)
+  if (announce) toastMessage.setAttribute('role', 'alert')
+  else toastMessage.removeAttribute('role')
+  toastTitle.textContent = title
+  toastMessage.textContent = message
+  errorToast.hidden = false
+  if (typeof errorToast.showPopover === 'function') errorToast.showPopover()
+  toastTimer = setTimeout(() => {
+    if (!errorToast.matches(':hover, :focus-within')) closeErrorToast()
+  }, toastDuration)
+}
+
+toastClose.addEventListener('click', () => closeErrorToast(true))
+for (const dialog of document.querySelectorAll('dialog')) {
+  dialog.addEventListener('close', () => {
+    if (dialog.contains(errorToast)) closeErrorToast()
+  })
+}
+document.addEventListener('invalid', event => {
+  const field = event.target
+  if (!field.form) return
+  event.preventDefault()
+  if (handlingInvalid) return
+  handlingInvalid = true
+  setTimeout(() => { handlingInvalid = false }, 0)
+  field.focus()
+  if (field.type === 'tel') {
+    showErrorToast('Número inválido', field.id.includes('owner')
+      ? 'Ingresa el número del propietario con su código de país.'
+      : numberWarning)
+  } else if (field.validity.valueMissing) {
+    const label = field.labels?.[0]?.textContent.trim()
+    showErrorToast('Campo obligatorio', label ? 'Completa el campo «' + label + '».' : 'Completa el campo marcado para continuar.')
+  } else {
+    showErrorToast('Revisa este dato', field.validationMessage)
+  }
+}, true)
+
+function status(id, message = '', error = false, onlyIfChanged = false) {
+  const output = $(id)
+  const changed = output.textContent !== message || output.dataset.error !== String(error)
+  if (changed) {
+    output.textContent = message
+    output.dataset.error = String(error)
+  }
+  if (!error || !message || (onlyIfChanged && !changed)) return
+  const invalidNumber = id === 'wizard-phone-error' || message === numberWarning || /número válido con (el|su) código de país/i.test(message)
+  const titles = {
+    'login-status': 'No se pudo iniciar sesión',
+    'wizard-status': /token/i.test(message) ? 'Revisa tu token Premium' : 'Revisa los datos',
+    'pair-status': 'Aviso de vinculación',
+    'account-dialog-status': 'Revisa los datos de tu cuenta'
+  }
+  showErrorToast(invalidNumber ? 'Número inválido' : titles[id] ?? 'No se pudo continuar', message,
+    !changed || !output.matches('[role="status"], [aria-live="polite"]'))
 }
 
 function showLogin(showAccess = true) {
@@ -230,6 +307,10 @@ function showLogin(showAccess = true) {
   $('users-nav').hidden = true
   for (const view of document.querySelectorAll('[data-panel-view]')) view.hidden = true
   $('user-form').reset()
+  clearIssuedToken()
+  $('wizard-form').reset()
+  $('account-tokens').replaceChildren()
+  $('premium-admin-list').replaceChildren()
   $('user-list').replaceChildren()
   renderBotList('active-bots', 'active-empty', [], true)
   currentSockets = []
@@ -298,7 +379,7 @@ function renderState() {
   $('code').textContent = profile?.code || ''
   $('lookup').disabled = !profile?.channel
   $('channel-id').textContent = profile?.channelId || ''
-  status('pair-status', profile?.error || (state === 'connecting' ? 'Esperando respuesta de WhatsApp…' : ''), Boolean(profile?.error))
+  status('pair-status', profile?.error || (state === 'connecting' ? 'Esperando respuesta de WhatsApp…' : ''), Boolean(profile?.error), true)
 }
 
 function scheduleRefresh() {
@@ -313,7 +394,7 @@ function scheduleRefresh() {
       profile = next
       renderState()
     } catch (error) {
-      if (version === selection) status('pair-status', error.message, true)
+      if (version === selection) status('pair-status', error.message, true, true)
     }
     if (version === selection) scheduleRefresh()
   }, 1700)
@@ -544,6 +625,8 @@ function setMenu(open) {
 }
 
 function showView(id) {
+  closeErrorToast()
+  if (id !== 'users-view') clearIssuedToken()
   for (const view of document.querySelectorAll('[data-panel-view]')) view.hidden = view.id !== id
   const section = ['editor-view', 'wizard-view'].includes(id) ? 'bots-view' : id
   for (const button of document.querySelectorAll('#navigation [data-view], #bottom-nav [data-view]')) {
@@ -888,7 +971,10 @@ for (const button of document.querySelectorAll('[data-view]')) {
         if (version !== selection) return
         currentAccount = account
         await refreshList()
-        if (version === selection) status('account-status')
+        if (version === selection) {
+          status('account-status')
+          refreshAccountTokens(version)
+        }
       }
     } catch (error) {
       if (version === selection) status(id === 'commands-view' ? 'commands-status' : id === 'users-view' ? 'user-status' : 'account-status', error.message, true)
@@ -1135,72 +1221,108 @@ $('notifications').addEventListener('click', () => {
   } else notices.scrollIntoView({ block: 'center' })
 })
 
-const wizardTitles = ['Elige tu instancia', 'Elige tu servidor', 'Vinculación', 'Nombre del socket', 'Vincula tu socket']
-const wizardDescriptions = [
-  'Selecciona el tipo de instancia que deseas activar.', 'Selecciona la conexión y el servidor donde correrá tu socket.',
-  'Ingresa el número del socket y elige cómo vincularlo.', 'Ponle un nombre para identificar tu socket.',
-  'Ten listo el dispositivo donde utilizas WhatsApp.'
-]
+const wizardTitles = {
+  0: ['Elige tu instancia', 'Selecciona el tipo de instancia que deseas activar.'],
+  1: ['Elige tu servidor', 'Selecciona la conexión y el servidor donde correrá tu socket.'],
+  2: ['Vinculación', 'Ingresa el número del socket y elige cómo vincularlo.'],
+  token: ['Verifica tu token', 'Ingresa el token de acceso que recibiste para activar Premium.'],
+  3: ['Nombre del socket', 'Ponle un nombre para identificar tu socket.'],
+  4: ['Vincula tu socket', 'Ten listo el dispositivo donde utilizas WhatsApp.']
+}
 const wizardFields = [...document.querySelectorAll('[data-wizard-step]')]
+const wizardSteps = () => wizardChoice('wizard-plan') === 'premium' ? ['0', '1', '2', 'token', '3', '4'] : ['0', '1', '2', '3', '4']
 let wizardStep = 0
 let creatingSocket = false
+let verifiedToken = ''
+
 function wizardChoice(name) {
-  return new FormData($('wizard-form')).get(name)
+  return $('wizard-form').elements.namedItem(name).value
 }
 function wizardNumber() {
   return ($('wizard-country').value + $('wizard-phone').value).replace(/[^0-9]/g, '')
 }
 function showWizardStep(focus = true) {
-  wizardFields.forEach((fieldset, index) => {
-    fieldset.hidden = wizardStep !== index
-    fieldset.disabled = wizardStep !== index && index !== 0 && index !== 2
-  })
-  // Keep plan and pairing inputs readable between steps, but validate each step explicitly.
-  $('wizard-title').textContent = wizardTitles[wizardStep]
+  closeErrorToast()
+  const steps = wizardSteps()
+  const current = steps[wizardStep]
+  const [title, description] = wizardTitles[current]
+  for (const fieldset of wizardFields) {
+    fieldset.hidden = current !== fieldset.dataset.wizardStep
+    fieldset.disabled = fieldset.hidden
+  }
+  $('wizard-title').textContent = title
   $('wizard-number').textContent = 'Paso ' + (wizardStep + 1)
-  $('wizard-description').textContent = wizardDescriptions[wizardStep]
+  $('wizard-description').textContent = description
   $('wizard-back').hidden = wizardStep === 0
-  $('wizard-next').textContent = wizardStep === 4 ? '↗ Generar vinculación' : 'Continuar →'
+  $('wizard-next').textContent = current === 'token' ? 'Verificar ◈' : current === '4' ? '↗ Generar vinculación' : 'Continuar →'
   $('wizard-review').textContent = `${$('wizard-name').value.trim()} · +${wizardNumber()} · ${wizardChoice('wizard-method') === 'qr' ? 'Código QR' : 'Código de vinculación'}`
-  $('wizard-progress').replaceChildren(...wizardTitles.map((title, index) => {
+  $('wizard-progress').style.setProperty('--wizard-progress', (100 * wizardStep / (steps.length - 1)) + '%')
+  $('wizard-progress').replaceChildren(...steps.map((stepId, index) => {
     const step = document.createElement('li')
     step.textContent = index < wizardStep ? '✓' : String(index + 1)
     step.dataset.stepState = index < wizardStep ? 'done' : index === wizardStep ? 'current' : 'next'
-    step.setAttribute('aria-label', `Paso ${index + 1}: ${title}`)
+    step.setAttribute('aria-label', `Paso ${index + 1}: ${wizardTitles[stepId][0]}`)
     if (index === wizardStep) step.setAttribute('aria-current', 'step')
     return step
   }))
+  if (current === '2') loadCountries().catch(() => {})
   if (focus) $('wizard-title').focus()
 }
 function openWizard() {
   if (creatingSocket) return
   $('wizard-form').reset()
-  $('wizard-plan-hint').hidden = isAdmin
-  $('wizard-form').querySelector('[name="wizard-plan"][value="premium"]').disabled = !isAdmin
+  selectedCountry = ''
+  updateCountryButton()
+  clearPhoneError()
+  verifiedToken = ''
   wizardStep = 0
+  $('wizard-plan-hint').hidden = true
   status('wizard-status')
   showWizardStep(false)
 }
 $('wizard-form').noValidate = true
+$('wizard-form').addEventListener('change', event => {
+  if (event.target.name !== 'wizard-plan') return
+  $('wizard-token').value = ''
+  verifiedToken = ''
+  $('wizard-plan-hint').hidden = wizardChoice('wizard-plan') !== 'premium'
+  showWizardStep(false)
+})
 $('wizard-back').addEventListener('click', () => {
   if (!wizardStep || creatingSocket) return
   wizardStep--
   status('wizard-status')
   showWizardStep()
 })
+$('wizard-token').addEventListener('input', () => { verifiedToken = ''; status('wizard-status') })
+$('wizard-token-clear').addEventListener('click', () => {
+  $('wizard-token').value = ''
+  verifiedToken = ''
+  status('wizard-status')
+  $('wizard-token').focus()
+})
 $('wizard-form').addEventListener('submit', async event => {
   event.preventDefault()
   if (creatingSocket) return
-  const inputs = [...wizardFields[wizardStep].querySelectorAll('input:not(:disabled)')]
-  if (inputs.some(input => !input.reportValidity())) return
-  if (wizardStep === 2 && (!/^[0-9 ()-]+$/.test($('wizard-phone').value.trim()) || !/^[1-9]\d{9,14}$/.test(wizardNumber()))) {
-    return status('wizard-status', 'Indica un número válido con su código de país.', true)
+  const current = wizardSteps()[wizardStep]
+  const fields = wizardFields.find(fieldset => fieldset.dataset.wizardStep === current)
+  if ([...fields.querySelectorAll('input:not(:disabled)')].some(input => !input.reportValidity())) return
+  if (current === '2') {
+    const prefix = $('wizard-country').value.trim().replace(/^\+/, '')
+    if (!prefix) return showPhoneError('wizard-country', 'Falta el código de país, por ejemplo 57 para Colombia.')
+    if (!/^[1-9]\d{0,2}$/.test(prefix) || (countries && !countries.some(country => country[2] === prefix))) {
+      return showPhoneError('wizard-country', 'Elige un código de país válido.')
+    }
+    if (!/^[0-9 ()-]+$/.test($('wizard-phone').value.trim()) || !/^[1-9]\d{9,14}$/.test(wizardNumber())) {
+      return showPhoneError('wizard-phone', numberWarning)
+    }
+    clearPhoneError()
   }
-  if (wizardStep === 3 && (!$('wizard-name').value.trim() || /[;,\\]/.test($('wizard-name').value))) {
+  if (current === '3' && (!$('wizard-name').value.trim() || /[;,\\]/.test($('wizard-name').value))) {
     return status('wizard-status', 'Indica un nombre sin comas, barras invertidas ni punto y coma.', true)
   }
   status('wizard-status')
-  if (wizardStep < 4) {
+  if (current !== 'token' && current !== '4') {
     wizardStep++
     showWizardStep()
     return
@@ -1212,9 +1334,30 @@ $('wizard-form').addEventListener('submit', async event => {
   $('wizard-next').disabled = true
   $('wizard-back').disabled = true
   try {
-    created = await request('', { name: $('wizard-name').value, owner: $('wizard-owner').value.trim() || number, plan: wizardChoice('wizard-plan') })
+    if (current === 'token') {
+      const code = $('wizard-token').value.trim()
+      await request('/premium-tokens/verify', { code })
+      if (version !== selection || code !== $('wizard-token').value.trim()) return
+      verifiedToken = code
+      wizardStep++
+      showWizardStep()
+      return
+    }
+    const plan = wizardChoice('wizard-plan')
+    const method = wizardChoice('wizard-method')
+    if (plan === 'premium' && !verifiedToken) {
+      wizardStep = wizardSteps().indexOf('token')
+      showWizardStep()
+      return status('wizard-status', 'Verifica el token Premium para continuar.', true)
+    }
+    created = await request('', {
+      name: $('wizard-name').value, owner: $('wizard-owner').value.trim() || number, plan,
+      ...(plan === 'premium' && { premiumToken: verifiedToken })
+    })
+    verifiedToken = ''
+    $('wizard-token').value = ''
     if (version !== selection) return
-    const paired = await request('/' + created.id + '/pair', { phone: number, method: wizardChoice('wizard-method') })
+    const paired = await request('/' + created.id + '/pair', { phone: number, method })
     if (version === selection) {
       showProfile(paired)
       showView('editor-view')
@@ -1227,7 +1370,14 @@ $('wizard-form').addEventListener('submit', async event => {
       $('pair-method').value = wizardChoice('wizard-method')
       showView('editor-view')
       status('pair-status', error.message, true)
-    } else status('wizard-status', error.message, true)
+    } else {
+      if (current === '4' && wizardChoice('wizard-plan') === 'premium' && /token Premium/i.test(error.message)) {
+        verifiedToken = ''
+        wizardStep = wizardSteps().indexOf('token')
+        showWizardStep()
+      }
+      status('wizard-status', error.message, true)
+    }
   } finally {
     creatingSocket = false
     $('wizard-next').disabled = false
@@ -1235,6 +1385,110 @@ $('wizard-form').addEventListener('submit', async event => {
     if (created && token) refreshList().catch(() => {})
   }
 })
+
+const popularCountries = ['CO', 'MX', 'AR', 'PE', 'VE', 'CL', 'EC', 'BO', 'PY', 'UY', 'US', 'ES']
+let countries
+let countriesRequest
+let selectedCountry = ''
+function loadCountries() {
+  countriesRequest ??= fetch('/countries.json').then(response => {
+    if (!response.ok) throw new Error('No pudimos cargar los países. También puedes escribir el código manualmente.')
+    return response.json()
+  }).then(data => { countries = data }).catch(error => {
+    countriesRequest = undefined
+    throw error
+  })
+  return countriesRequest
+}
+function clearPhoneError() {
+  status('wizard-phone-error')
+  $('wizard-phone-fields').removeAttribute('data-invalid')
+  for (const field of [$('wizard-phone'), $('wizard-country')]) field.removeAttribute('aria-invalid')
+}
+function showPhoneError(id, message) {
+  $('wizard-phone-fields').setAttribute('data-invalid', '')
+  $(id).setAttribute('aria-invalid', 'true')
+  $(id).focus()
+  status('wizard-phone-error', message, true)
+}
+function updateCountryButton() {
+  const country = countries?.find(entry => entry[0] === selectedCountry)
+  $('country-open').firstChild.textContent = country ? country[0] + ' ' : '🌐 '
+  $('country-open').setAttribute('aria-label', country ? 'Elegir país. Seleccionado: ' + country[1] : 'Elegir país')
+}
+function renderCountries() {
+  const search = $('country-search').value.trim().toLocaleLowerCase('es')
+  const words = searchWords(search)
+  const numeric = /^\+?\d+$/.test(search) ? search.replace(/^\+/, '') : ''
+  const visible = countries.filter(([region, name, code]) => !search || (numeric ? code.startsWith(numeric)
+    : region.toLowerCase().startsWith(search) || (words.length > 0 && words.every(word => searchWords(name).some(value => value.startsWith(word))))))
+  const results = $('country-results')
+  results.replaceChildren()
+  results.scrollTop = 0
+  $('country-count').textContent = search ? `${visible.length} coincidencias` : `${countries.length} países y territorios`
+  function display(title, entries) {
+    if (!entries.length) return
+    if (title) {
+      const heading = document.createElement('h3')
+      heading.textContent = title
+      results.append(heading)
+    }
+    for (const [region, name, code] of entries) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'country-result'
+      button.setAttribute('aria-pressed', String(selectedCountry === region))
+      const initials = document.createElement('span')
+      initials.textContent = region
+      initials.setAttribute('aria-hidden', 'true')
+      const label = document.createElement('strong')
+      label.textContent = name
+      const prefix = document.createElement('small')
+      prefix.textContent = '+' + code
+      button.append(initials, label, prefix)
+      button.addEventListener('click', () => {
+        selectedCountry = region
+        $('wizard-country').value = code
+        updateCountryButton()
+        clearPhoneError()
+        closeErrorToast()
+        status('wizard-status')
+        $('country-dialog').close()
+        $('wizard-phone').focus()
+      })
+      results.append(button)
+    }
+  }
+  if (!search) display('Más usados', popularCountries.map(region => visible.find(country => country[0] === region)).filter(Boolean))
+  display(search ? '' : 'Todos los países y territorios', search ? visible : visible.filter(country => !popularCountries.includes(country[0])))
+  if (!visible.length) results.textContent = 'No hay países que coincidan con la búsqueda.'
+}
+$('country-open').addEventListener('click', async () => {
+  closeErrorToast()
+  const dialog = $('country-dialog')
+  $('country-search').value = ''
+  $('country-count').textContent = 'Cargando países…'
+  $('country-results').replaceChildren()
+  dialog.showModal()
+  $('country-search').focus()
+  try { await loadCountries(); if (dialog.open) renderCountries() }
+  catch { if (dialog.open) $('country-count').textContent = 'No pudimos cargar los países. Puedes escribir el código manualmente.' }
+})
+$('country-search').addEventListener('input', () => { if (countries) renderCountries() })
+$('country-close').addEventListener('click', () => $('country-dialog').close())
+for (const field of [$('wizard-country'), $('wizard-phone')]) {
+  field.addEventListener('input', () => {
+    if (field.id === 'wizard-country') {
+      selectedCountry = ''
+      updateCountryButton()
+    }
+    if ($('wizard-phone-fields').hasAttribute('data-invalid')) {
+      clearPhoneError()
+      status('wizard-status')
+      closeErrorToast()
+    }
+  })
+}
 
 for (const option of $('shop-options').querySelectorAll('button')) {
   option.addEventListener('click', () => {
@@ -1290,7 +1544,7 @@ for (const reportButton of document.querySelectorAll('[data-report]')) {
   reportButton.addEventListener('click', () => {
     reportKind = reportButton.dataset.report
     $('report-title').textContent = reportNames[reportKind]
-    $('report-message').value = reportKind === 'premium' ? 'Quiero consultar el plan de ' + $('shop-duration').textContent.slice(2) + '.' : ''
+    $('report-message').value = reportButton.hasAttribute('data-token-help') ? 'Necesito un token Premium nuevo para mi cuenta.' : reportKind === 'premium' ? 'Quiero consultar el plan de ' + $('shop-duration').textContent.slice(2) + '.' : ''
     status('report-status')
     $('report-dialog').showModal()
     $('report-message').focus()
@@ -1411,4 +1665,93 @@ $('account-form').addEventListener('submit', async event => {
     if (!token) $('account-dialog').close()
     else status('account-dialog-status', error.message, true)
   } finally { button.disabled = false }
+})
+
+function clearIssuedToken() {
+  $('premium-issued').hidden = true
+  $('premium-issued-code').textContent = ''
+}
+
+function renderPremiumTokens(list, records, manage) {
+  list.replaceChildren(...records.map(record => {
+    const item = document.createElement('li')
+    const description = document.createElement('div')
+    const code = document.createElement('strong')
+    code.textContent = '•••• ' + record.suffix
+    const detail = document.createElement('small')
+    const state = record.usedAt ? 'Canjeado' : record.revokedAt ? 'Revocado' : 'Disponible'
+    detail.textContent = manage ? record.username + ' · ' + state : state
+    description.append(code, detail)
+    item.append(description)
+    if (manage && !record.usedAt && !record.revokedAt) {
+      const revoke = document.createElement('button')
+      revoke.className = 'secondary'
+      revoke.type = 'button'
+      revoke.textContent = 'Revocar'
+      revoke.setAttribute('aria-label', 'Revocar token terminado en ' + record.suffix)
+      revoke.addEventListener('click', async () => {
+        if (!confirm('¿Revocar este token Premium? El código dejará de estar disponible.')) return
+        revoke.disabled = true
+        try {
+          await request('/premium-tokens', { action: 'revoke', id: record.id })
+          clearIssuedToken()
+          await refreshAdminTokens()
+          status('premium-admin-status', 'Token revocado.')
+        } catch (error) { status('premium-admin-status', error.message, true) }
+        finally { revoke.disabled = false }
+      })
+      item.append(revoke)
+    }
+    return item
+  }))
+}
+
+async function refreshAccountTokens(version) {
+  try {
+    const records = await request('/premium-tokens')
+    if (version !== selection) return
+    const own = isAdmin ? records.filter(record => record.username === 'admin') : records
+    renderPremiumTokens($('account-tokens'), own, false)
+    status('account-tokens-status', own.some(record => !record.usedAt && !record.revokedAt)
+      ? 'Si perdiste el código completo, solicita un reemplazo al administrador.' : '')
+  } catch (error) {
+    if (version === selection) status('account-tokens-status', error.message, true)
+  }
+}
+
+async function refreshAdminTokens() {
+  const records = await request('/premium-tokens')
+  renderPremiumTokens($('premium-admin-list'), records, true)
+  status('premium-admin-status', records.length ? '' : 'Aún no se han emitido tokens Premium.')
+}
+
+$('premium-admin').addEventListener('toggle', () => {
+  if ($('premium-admin').open && isAdmin) {
+    refreshAdminTokens().catch(error => status('premium-admin-status', error.message, true))
+  } else clearIssuedToken()
+})
+$('premium-admin-form').addEventListener('submit', async event => {
+  event.preventDefault()
+  const version = selection
+  const button = event.submitter
+  button.disabled = true
+  clearIssuedToken()
+  try {
+    const record = await request('/premium-tokens', { username: $('premium-username').value })
+    if (version !== selection) return
+    $('premium-issued-code').textContent = record.code
+    $('premium-issued').hidden = false
+    await refreshAdminTokens()
+    status('premium-admin-status', 'Token generado para ' + record.username + '.')
+  } catch (error) {
+    if (version === selection) status('premium-admin-status', error.message, true)
+  } finally { button.disabled = false }
+})
+$('premium-copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('premium-issued-code').textContent)
+    status('premium-admin-status', 'Token copiado.')
+  } catch {
+    status('premium-admin-status', 'Selecciona y copia el token manualmente.', true)
+  }
 })

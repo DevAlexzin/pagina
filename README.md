@@ -25,11 +25,11 @@ Abre `http://127.0.0.1:3000` e ingresa el valor de `PANEL_TOKEN`. Usa una clave 
 3. Si guardaste un enlace, usa **Consultar ID del canal** con un socket conectado.
 4. Para editar un socket activo, detenlo, guarda los cambios y reinícialo con la misma sesión.
 
-Cada socket nuevo se crea en el plan Gratis por defecto. Solo el administrador puede asignar Premium al crear el socket o desde su perfil cuando está detenido. Los perfiles creados antes de esta versión conservan sus permisos como Premium.
+Cada socket nuevo se crea en el plan Gratis por defecto. En el asistente puedes buscar el código de país por nombre, abreviatura o prefijo internacional. En **Usuarios y planes → Tokens Premium**, el administrador puede emitir un token de un solo uso para una cuenta activa. El código completo se muestra una sola vez para compartirlo en privado. El cliente lo verifica en el paso 4 del asistente Premium y se canjea cuando se guarda el socket. En **Perfil → Resumen** se muestran los últimos caracteres y el estado de cada token. El administrador también puede cambiar el plan de un socket existente cuando está detenido. Los perfiles creados antes de esta versión conservan sus permisos como Premium.
 
 Gratis permite 10 intentos de descarga por socket al día, con reinicio a las 00:00 UTC. El límite se aplica en el proceso que ejecuta los comandos de WhatsApp y conserva el uso al reiniciar el socket. Los comandos marcados como Premium, los comandos NSFW y los comandos de IA y Blackbox se reservan para Premium. Premium conserva las reglas que Princess2 ya aplica a sus comandos. No hay un cupo diario adicional para ese plan.
 
-La tienda muestra las duraciones y permite enviar solicitudes de Premium al administrador. El panel guarda las solicitudes, los reportes y las sugerencias en el directorio de datos. Todavía no procesa pagos ni genera facturas.
+La tienda muestra las duraciones y permite enviar solicitudes de Premium al administrador. El panel guarda las solicitudes, los reportes y las sugerencias en el directorio de datos. Conserva también el subdirectorio `premium-tokens` al migrar ese volumen. Todavía no procesa pagos ni genera facturas.
 
 ## Pruebas
 
