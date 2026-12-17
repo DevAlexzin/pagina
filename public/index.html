@@ -5,14 +5,20 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#10101a">
   <title>Panel Princess</title>
-  <link rel="stylesheet" href="/styles.css?v=8">
-  <script type="module" src="/app.js?v=9"></script>
+  <link rel="stylesheet" href="/styles.css?v=10">
+  <script type="module" src="/app.js?v=10"></script>
 </head>
 <body>
   <header class="topbar">
-    <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Abrir menú" aria-controls="navigation" aria-expanded="false" hidden><span aria-hidden="true">☰</span></button>
-    <a class="brand" href="/"><span class="brand-icon" aria-hidden="true">♛</span><span>Princess <small>Panel de bots</small></span></a>
-    <div class="theme-switch" role="group" aria-label="Apariencia">
+    <a class="brand" href="/"><img class="brand-icon" src="/princess-avatar.png" alt=""><span>Princess <small>Sockets para WhatsApp</small></span></a>
+    <nav class="public-nav" id="public-nav" aria-label="Portada">
+      <a href="#que-es">Qué es</a><a href="#como-funciona">Cómo funciona</a><a href="#planes">Planes</a><a href="#preguntas">Preguntas</a>
+    </nav>
+    <button class="round-action" id="community-shortcut" type="button" aria-label="Comunidad" hidden><i class="icon icon-chat" aria-hidden="true"></i></button>
+    <button class="round-action" id="notifications" type="button" aria-label="Avisos" hidden><i class="icon icon-bell" aria-hidden="true"></i><span id="notice-count" hidden></span></button>
+    <button class="round-action" id="theme-toggle" type="button" aria-label="Cambiar tema"><i class="icon icon-moon" aria-hidden="true"></i></button>
+    <button class="white-button" id="public-access" type="button" data-show-access>Ir al panel <span aria-hidden="true">→</span></button>
+    <div class="theme-switch" hidden role="group" aria-label="Apariencia">
       <button type="button" data-theme-choice="light" aria-label="Modo claro" aria-pressed="false" title="Modo claro"><span class="sun-icon" aria-hidden="true"></span></button>
       <button type="button" data-theme-choice="dark" aria-label="Modo oscuro" aria-pressed="false" title="Modo oscuro"><span aria-hidden="true">☾</span></button>
     </div>
@@ -40,18 +46,76 @@
     <button type="button" class="session-button" data-view="account-view" id="session-button" aria-label="Mi perfil" hidden>
       <span class="session-initial" id="session-initial" aria-hidden="true"></span><span id="session-name"></span>
     </button>
+    <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Abrir menú" aria-controls="navigation" aria-expanded="false" hidden><i class="icon icon-menu" aria-hidden="true"></i></button>
   </header>
   <nav class="panel-navigation" id="navigation" aria-label="Secciones del panel" hidden>
-    <button type="button" data-view="active-view"><span class="nav-icon" aria-hidden="true">▦</span>Bots activos</button>
-    <button type="button" data-view="bots-view"><span class="nav-icon" aria-hidden="true">▤</span>Todos mis bots</button>
-    <button type="button" data-view="editor-view" id="new-bot"><span class="nav-icon" aria-hidden="true">+</span>Crear bot</button>
+    <button type="button" data-view="active-view"><span class="nav-icon" aria-hidden="true">▦</span>Sockets activos</button>
+    <button type="button" data-view="bots-view"><span class="nav-icon" aria-hidden="true">▤</span>Todos mis sockets</button>
+    <button type="button" data-view="wizard-view" id="new-bot"><span class="nav-icon" aria-hidden="true">+</span>Crear socket</button>
     <button type="button" data-view="commands-view"><span class="nav-icon nav-terminal" aria-hidden="true">›_</span>Comandos</button>
     <button type="button" data-view="account-view"><span class="nav-icon" aria-hidden="true">◉</span>Mi perfil</button>
     <button type="button" data-view="users-view" id="users-nav" hidden><span class="nav-icon" aria-hidden="true">♙</span>Usuarios y planes</button>
+    <button type="button" data-view="shop-view">Tienda</button>
     <button type="button" id="logout"><span class="nav-icon" aria-hidden="true">⇥</span>Cerrar sesión</button>
   </nav>
   <main>
-    <section class="access card" id="access">
+    <div id="landing">
+      <section class="landing-hero" aria-labelledby="landing-title">
+        <div>
+          <span class="section-tag">♛ Sockets para WhatsApp</span>
+          <h1 id="landing-title">Tu propio socket de WhatsApp, <em>listo en minutos.</em></h1>
+          <p>Con Princess conviertes un número de WhatsApp en un socket con comandos para descargar contenido, crear stickers, jugar y gestionar tus grupos. Vincúlalo con un código o un QR y adminístralo desde un solo panel.</p>
+          <div class="row-actions"><button type="button" class="primary" data-show-access>⌂ Ir al panel</button><a class="dashed-button" href="#planes">Ver planes</a></div>
+          <ul class="feature-chips"><li>⚡ Vinculación con código o QR</li><li>♙ Socket gratis</li><li>♛ Socket Premium</li></ul>
+        </div>
+        <div class="chat-sample" aria-label="Ejemplo de conversación con Princess">
+          <header><img src="/princess-avatar.png" alt=""><div><strong>Mi socket Princess</strong><small>● En línea</small></div></header>
+          <p class="chat-out">.menu</p><p class="chat-in"><strong>¡Hola! Soy Princess.</strong><br>Descargas · Stickers · Juegos · Grupos · Herramientas</p>
+          <p class="chat-out">.sticker</p><p class="chat-in">✦ Sticker listo.</p>
+        </div>
+      </section>
+      <section id="que-es" class="landing-section">
+        <span class="section-tag">✦ Qué es Princess</span><h2>Todo lo que necesitas para tener tu socket</h2>
+        <div class="feature-grid three">
+          <article class="card"><h3>Comandos para tus chats</h3><p>Descargas, stickers, juegos y herramientas para tus grupos.</p></article>
+          <article class="card"><h3>Vinculación desde WhatsApp</h3><p>Usa Dispositivos vinculados para escanear un QR o introducir un código.</p></article>
+          <article class="card"><h3>Control desde el panel</h3><p>Revisa el estado, edita el perfil y gestiona tus sesiones en un solo lugar.</p></article>
+        </div>
+      </section>
+      <section id="como-funciona" class="landing-section">
+        <span class="section-tag">↝ Cómo funciona</span><h2>De cero a socket en 4 pasos</h2><p>Todo se hace desde el navegador y WhatsApp.</p>
+        <div class="feature-grid">
+          <article class="card"><small>PASO 01</small><h3>Entra a tu cuenta</h3><p>Accede con tus credenciales de Princess.</p></article>
+          <article class="card"><small>PASO 02</small><h3>Elige tu instancia</h3><p>Abre el asistente para configurar tu socket.</p></article>
+          <article class="card"><small>PASO 03</small><h3>Vincula WhatsApp</h3><p>Escanea el QR o introduce el código en Dispositivos vinculados.</p></article>
+          <article class="card"><small>PASO 04</small><h3>Empieza a usarlo</h3><p>Cuando figure conectado, escribe .menu para descubrir los comandos.</p></article>
+        </div>
+      </section>
+      <section id="planes" class="landing-section">
+        <span class="section-tag">♛ Planes</span><h2>Empieza gratis, mejora cuando quieras</h2><p>Elige el acceso que necesitas para tu socket Princess.</p>
+        <div class="plan-cards">
+          <article class="card plan-card"><span class="section-tag">Socket gratis</span><h3>Gratis</h3><strong class="big-price">$0</strong>
+            <ul class="tick-list"><li>Comandos básicos del socket</li><li>Hasta 10 descargas diarias</li><li>Stickers, juegos y herramientas</li></ul>
+            <button class="dashed-button" type="button" data-show-access>Ir al panel</button>
+          </article>
+          <article class="card plan-card premium-card"><span class="section-tag">♛ Socket Premium</span><h3>Premium</h3><strong class="big-price">$3.00</strong> <small>/ 1 mes</small>
+            <ul class="tick-list"><li>Sin cupo diario del plan gratis</li><li>Comandos Premium disponibles en Princess</li><li>Tu configuración y sesión de siempre</li></ul>
+            <button class="primary" type="button" data-show-access="shop">Ir a la tienda</button>
+          </article>
+        </div>
+      </section>
+      <section id="preguntas" class="landing-section faq">
+        <span class="section-tag">ⓘ Preguntas frecuentes</span><h2>Lo que más nos preguntan</h2>
+        <details><summary>¿Necesito pagar para usar Princess?</summary><p>Puedes empezar con un socket gratuito. Premium amplía los comandos y elimina el cupo diario de descargas del plan gratis.</p></details>
+        <details><summary>¿Qué número uso para el socket?</summary><p>Usa un número de WhatsApp que controles e incluye el código de país.</p></details>
+        <details><summary>¿Cuánto dura el plan Premium?</summary><p>La tienda muestra las duraciones. El administrador puede confirmar las opciones de activación.</p></details>
+        <details><summary>¿Los pagos son reembolsables?</summary><p>Confirma las condiciones con soporte antes de contratar.</p></details>
+        <details><summary>¿WhatsApp puede bloquear mi número?</summary><p>WhatsApp aplica sus propias políticas a las cuentas y dispositivos vinculados.</p></details>
+        <details><summary>¿Cómo pido ayuda?</summary><p>Usa el asistente de ayuda o entra a tu cuenta para enviar un reporte.</p></details>
+      </section>
+      <section class="landing-cta card"><h2>Tu panel te está esperando</h2><p>Entra para administrar tus sockets y consultar tus opciones de acceso.</p><button type="button" class="white-button" data-show-access>⌂ Ir al panel</button></section>
+    </div>
+    <section class="access card" id="access" hidden>
       <div class="access-art" aria-hidden="true">
         <span class="access-orbit"></span>
         <span class="access-emblem">♛</span>
@@ -73,8 +137,8 @@
       <ul class="panel-notices" id="panel-notices" aria-label="Avisos de vencimiento" hidden></ul>
       <section class="card" id="commands-view" data-panel-view hidden aria-labelledby="commands-title">
         <h1 id="commands-title" tabindex="-1">Comandos</h1>
-        <label for="command-bot">Bot</label>
-        <select id="command-bot" disabled><option value="">Cargando bots…</option></select>
+        <label for="command-bot">Socket</label>
+        <select id="command-bot" disabled><option value="">Cargando sockets…</option></select>
         <label for="command-search">Buscar comando</label>
         <input type="search" id="command-search" placeholder="Ej. perfil, registrar usuario o descargar video">
         <div id="command-results" class="command-results"></div>
@@ -102,7 +166,7 @@
           <select id="user-action">
             <option value="create">Crear usuario</option>
             <option value="renew">Renovar acceso y actualizar límite</option>
-            <option value="limit">Cambiar límite de bots</option>
+            <option value="limit">Cambiar límite de sockets</option>
             <option value="suspend">Suspender acceso</option>
             <option value="resume">Reactivar acceso</option>
             <option value="password">Cambiar contraseña</option>
@@ -115,14 +179,14 @@
           </div>
           <div class="user-plan" id="user-plan">
             <div id="user-days-field"><label for="user-days">Días de acceso</label><input type="number" id="user-days" min="1" max="365" value="30"></div>
-            <div><label for="user-limit">Límite de bots</label><input type="number" id="user-limit" min="1" max="100" value="1"></div>
+            <div><label for="user-limit">Límite de sockets</label><input type="number" id="user-limit" min="1" max="100" value="1"></div>
           </div>
           <button class="primary" id="user-submit">Guardar usuario</button>
           <p class="status" id="user-status" role="status"></p>
         </form>
         <details class="management-details">
           <summary>Copias de seguridad</summary>
-          <p>Descarga usuarios, planes y perfiles. Guarda el archivo en privado. Para recuperarlos, ejecuta <code>node scripts/restore-backup.mjs respaldo.json data-restaurada</code> y configura <code>DATA_DIR</code> con esa carpeta antes de arrancar. Los bots restaurados requieren volver a vincular WhatsApp.</p>
+          <p>Descarga usuarios, planes y perfiles. Guarda el archivo en privado. Para recuperarlos, ejecuta <code>node scripts/restore-backup.mjs respaldo.json data-restaurada</code> y configura <code>DATA_DIR</code> con esa carpeta antes de arrancar. Los sockets restaurados requieren volver a vincular WhatsApp.</p>
           <button type="button" class="secondary" id="export-backup">Descargar respaldo</button>
           <p class="status" id="backup-status" role="status"></p>
         </details>
@@ -130,58 +194,154 @@
       <section id="active-view" data-panel-view hidden aria-labelledby="active-title">
         <header class="dashboard-hero">
           <div class="hero-content">
-            <h1 id="active-title" tabindex="-1">Bots activos</h1>
-            <button type="button" class="primary" data-view="editor-view"><span aria-hidden="true">+</span> Crear bot</button>
+            <div class="hero-user"><span id="hero-initial">P</span><div><small>Bienvenido</small><strong id="hero-account"></strong></div></div>
+            <span class="eyebrow">◉ Panel de sockets</span>
+            <h1 id="active-title" tabindex="-1">Princess <em>WhatsApp</em></h1>
+            <p>Vincula tu número de WhatsApp y administra tus sockets, comandos y planes desde un solo lugar.</p>
+            <div class="row-actions"><button type="button" class="primary" data-view="wizard-view">Vincular socket →</button><button type="button" class="secondary" data-view="bots-view">Mis sockets ▤</button></div>
+            <ul class="feature-chips"><li>Código o QR</li><li>Servidor Princess</li><li>Soporte desde el panel</li></ul>
           </div>
+          <img class="hero-banner" src="/princess.jpg" alt="Princess">
         </header>
-        <dl class="overview" aria-label="Resumen de bots">
-          <div class="overview-item"><dt><span class="metric-dot metric-connected" aria-hidden="true"></span>Conectados</dt><dd id="active-count">0</dd></div>
-          <div class="overview-item"><dt><span class="metric-dot" aria-hidden="true"></span>Guardados</dt><dd id="saved-count">0</dd></div>
-          <div class="overview-item"><dt><span class="metric-dot metric-pending" aria-hidden="true"></span>En vinculación</dt><dd id="pending-count">0</dd></div>
-        </dl>
-        <section class="card" aria-labelledby="connected-title">
-          <header class="list-heading">
-            <h2 id="connected-title">Conexiones de WhatsApp</h2>
-            <button type="button" class="secondary" data-view="bots-view">Ver todos <span aria-hidden="true">→</span></button>
-          </header>
-          <p class="list-empty" id="active-empty">No hay bots conectados.</p>
-          <ul id="active-bots" class="active-list" hidden></ul>
-          <p class="status" id="active-status" role="status"></p>
+        <section class="network-section" aria-labelledby="network-title">
+          <span class="live-label">● En vivo</span>
+          <header class="list-heading"><h2 id="network-title">Estado de la red</h2><button type="button" class="secondary" id="refresh-network">Actualizar estado ↻</button></header>
+          <dl class="overview" aria-label="Resumen de sockets">
+            <div class="overview-item"><dt>Total sockets</dt><dd id="saved-count">0</dd><small>registrados</small></div>
+            <div class="overview-item"><dt>Comandos</dt><dd id="command-count">—</dd><small>en el catálogo</small></div>
+            <div class="overview-item"><dt>Conectados</dt><dd id="active-count">0</dd><small>sesiones activas</small></div>
+            <div class="overview-item"><dt>Pendientes</dt><dd id="pending-count">0</dd><small>en vinculación</small></div>
+          </dl>
         </section>
+        <div class="feature-grid two" id="community">
+          <section class="card" aria-labelledby="community-title">
+            <span class="eyebrow">✦ Comunidad</span><h2 id="community-title">Reportes y sugerencias</h2><p>Cuéntanos si algo falla o propón una función nueva.</p>
+            <div class="row-actions"><button type="button" class="secondary" data-report="problem">Reportar problema</button><button type="button" class="white-button" data-report="suggestion">Sugerir</button></div>
+            <details id="reports"><summary>Ver reportes</summary><ul id="report-list" class="report-list"></ul><p id="reports-status" class="status" role="status"></p></details>
+          </section>
+          <section class="card team-section" aria-labelledby="team-title">
+            <span class="eyebrow">✦ Equipo</span><h2 id="team-title">Colaboradores</h2>
+            <article class="team-member"><img src="/princess-avatar.png" alt=""><strong>DevAlexzin</strong><small>Mantenimiento</small></article>
+          </section>
+        </div>
+          <section class="card" aria-labelledby="connected-title">
+            <span class="eyebrow">▤ Sesiones</span><header class="list-heading"><h2 id="connected-title">Conexiones de WhatsApp</h2><button type="button" class="secondary" data-view="bots-view">Ver todos →</button></header>
+            <p class="list-empty" id="active-empty">No hay sockets conectados.</p><ul id="active-bots" class="active-list" hidden></ul><p class="status" id="active-status" role="status"></p>
+          </section>
       </section>
-      <section class="card" id="bots-view" data-panel-view hidden aria-labelledby="bots-title">
-        <h1 id="bots-title" tabindex="-1">Todos mis bots</h1>
-        <p class="list-empty" id="bots-empty">Aún no tienes bots guardados.</p>
-        <ul id="bots" class="active-list" hidden></ul>
-        <p class="status" id="bots-status" role="status"></p>
+      <section id="bots-view" data-panel-view hidden aria-labelledby="bots-title">
+        <span class="eyebrow">▤ Sesiones</span><h1 id="bots-title" tabindex="-1">Mis sockets</h1><p>Gestiona tus sesiones de WhatsApp.</p>
+        <header class="list-heading sockets-heading"><h2>Sockets registrados</h2><span id="socket-count">0</span><button type="button" class="round-action" id="refresh-sockets" aria-label="Actualizar sockets"><i class="icon icon-refresh" aria-hidden="true"></i></button></header>
+        <button type="button" class="dashed-button socket-add" data-view="wizard-view"><i class="icon icon-plus" aria-hidden="true"></i> Agregar socket</button>
+        <input type="search" id="socket-search" aria-label="Buscar sockets" placeholder="Buscar por nombre o número">
+        <div id="socket-filters" class="filter-list" aria-label="Filtrar sockets">
+          <button type="button" data-filter="all" aria-pressed="true">Todos <small>0</small></button><button type="button" data-filter="connected" aria-pressed="false">En línea <small>0</small></button>
+          <button type="button" data-filter="offline" aria-pressed="false">Desconectados <small>0</small></button><button type="button" data-filter="connecting" aria-pressed="false">Pendientes <small>0</small></button>
+          <button type="button" data-filter="code" aria-pressed="false">Código <small>0</small></button><button type="button" data-filter="qr" aria-pressed="false">QR <small>0</small></button>
+        </div>
+        <div id="bots-empty" class="socket-empty"><span aria-hidden="true"><i class="icon icon-robot"></i></span><p id="socket-empty-message"></p><button class="white-button" type="button" data-view="wizard-view" id="socket-empty-action">Crear socket</button></div>
+        <ul id="bots" class="active-list" hidden></ul><p class="status" id="bots-status" role="status"></p>
       </section>
-      <section class="card" id="account-view" data-panel-view hidden aria-labelledby="account-title">
-        <h1 id="account-title" tabindex="-1">Mi perfil</h1>
-        <dl class="account-details">
-          <div><dt>Usuario</dt><dd id="account-name"></dd></div>
-          <div><dt>Tiempo restante</dt><dd id="account-time"></dd><small id="account-expiration"></small></div>
-          <div><dt>Bots utilizados</dt><dd id="account-quota"></dd></div>
-        </dl>
-        <p class="status" id="account-status" role="status"></p>
+      <section id="shop-view" data-panel-view hidden aria-labelledby="shop-title">
+        <span class="section-tag">▣ Tienda</span><h1 id="shop-title" tabindex="-1">Socket Premium</h1>
+        <div class="card shop-layout">
+          <div><span class="eyebrow">Plan Premium</span><h2>Token Premium</h2><p>Elige una duración para tu socket Princess.</p>
+            <div class="shop-options" id="shop-options" aria-label="Duración de Premium">
+              <button type="button" data-price="2.55" data-base="3.00" data-duration-label="1 mes" data-discount="15" aria-pressed="true">1 mes <small>−15%</small><s>$3.00</s><strong>$2.55</strong></button>
+              <button type="button" data-price="4.80" data-base="6.00" data-duration-label="2 meses" data-discount="20" aria-pressed="false">2 meses <small>−20%</small><s>$6.00</s><strong>$4.80</strong></button>
+              <button type="button" data-price="27.38" data-base="36.50" data-duration-label="1 año" data-discount="25" aria-pressed="false">1 año <small>−25%</small><s>$36.50</s><strong>$27.38</strong></button>
+            </div>
+            <p class="shop-base"><s id="shop-old-price">$3.00</s> <span id="shop-discount">−15%</span></p>
+            <strong class="big-price" id="shop-price">$2.55</strong> <span id="shop-duration">/ 1 mes</span>
+          </div>
+          <div><span class="eyebrow">Incluye</span><ul class="tick-list"><li>Acceso a los comandos Premium de Princess.</li><li>Sin el límite diario de descargas del plan Gratis.</li><li>Gestión desde tu perfil de socket.</li></ul>
+            <p class="shop-note">Consulta la disponibilidad con el administrador. La tienda aún no procesa pagos en línea.</p>
+            <button type="button" class="primary shop-action" data-report="premium">Solicitar Premium</button>
+          </div>
+        </div>
+      </section>
+      <section id="account-view" data-panel-view hidden aria-labelledby="account-title">
+        <div class="account-layout">
+          <aside>
+            <div class="account-card card"><span class="eyebrow">✦ Princess ID</span><div class="account-avatar"><img id="account-photo-preview" alt="" hidden><span id="account-initial"></span></div><strong id="account-name"></strong><small class="live-label">● Activo</small></div>
+            <div class="row-actions account-actions"><label class="white-button" for="account-photo">▣ Subir foto</label><input id="account-photo" type="file" accept="image/jpeg,image/png,image/webp" hidden><button class="dashed-button" type="button" id="clear-account-photo">Quitar foto</button></div>
+            <nav class="card account-tabs" aria-label="Secciones de perfil">
+              <button type="button" data-account-tab="summary" aria-current="page">⌂ <span>Resumen<small>Plan, sockets y atajos</small></span> ›</button>
+              <button type="button" data-account-tab="settings">⚙ <span>Ajustes<small>Apariencia y sesión</small></span> ›</button>
+              <button type="button" data-account-tab="invoices">▤ <span>Facturas<small>Tus compras</small></span> ›</button>
+              <button type="button" data-account-tab="session">⚠ <span>Zona de peligro<small>Sesión y cuenta</small></span> ›</button>
+            </nav>
+          </aside>
+          <div>
+            <h1 id="account-title" tabindex="-1">Resumen</h1>
+            <div id="account-summary" data-account-pane>
+              <dl class="account-details card"><div><dt>Cuenta</dt><dd id="account-type">Cliente</dd></div>
+                <div><dt>Tiempo restante</dt><dd id="account-time"></dd><small id="account-expiration"></small></div>
+                <div><dt>Sockets utilizados</dt><dd id="account-quota"></dd></div><div><dt>Estado</dt><dd class="live-label">Activo</dd></div></dl>
+              <div class="feature-grid two"><article class="card"><h2>Mis planes</h2><p id="account-plans"></p></article>
+                <article class="card account-shortcuts"><h2>Atajos</h2><button class="secondary" data-view="shop-view" type="button">Tienda →</button><button class="secondary" data-view="bots-view" type="button">Mis sockets →</button><button class="secondary" data-report="problem" type="button">Soporte →</button></article></div>
+            </div>
+            <div id="account-settings" data-account-pane hidden>
+              <div class="card settings-grid">
+                <button class="secondary" id="account-theme" type="button"><span aria-hidden="true">☾</span><span>Tema<small>Alternar claro y oscuro</small></span></button>
+                <button class="secondary" type="button" id="change-password"><span aria-hidden="true">●</span><span>Contraseña<small>Cambiar clave</small></span></button>
+                <button class="secondary" type="button" data-account-go="session"><span aria-hidden="true">⇥</span><span>Seguridad<small>Gestionar sesión</small></span></button>
+                <a class="secondary" href="#account-photo" id="account-photo-shortcut"><span aria-hidden="true">▣</span><span>Foto de perfil<small>Cambiar en este navegador</small></span></a>
+              </div>
+              <div class="card settings-networks"><h2>Redes vinculadas</h2><p>Tu cuenta usa las credenciales de Princess.</p><div>GitHub <small>Sin conexión</small></div><div>Google <small>Sin conexión</small></div></div>
+            </div>
+            <div id="account-invoices" data-account-pane hidden class="card"><span class="eyebrow">▤ Mis facturas</span><p class="list-empty">Aún no tienes facturas en Princess.</p></div>
+            <div id="account-session" data-account-pane hidden class="card"><h2>Tu sesión en este navegador</h2><p>Sal del panel o administra el acceso de tu cuenta.</p>
+              <div class="row-actions"><button type="button" id="profile-logout" class="secondary">Cerrar sesión</button><button type="button" id="delete-account" class="secondary danger">Eliminar cuenta</button></div>
+            </div>
+            <p class="status" id="account-status" role="status"></p>
+          </div>
+        </div>
+      </section>
+      <section id="wizard-view" data-panel-view hidden aria-labelledby="wizard-title">
+        <ol id="wizard-progress" class="wizard-progress" aria-label="Progreso de la creación"></ol>
+        <form id="wizard-form" class="wizard-card card">
+          <span class="eyebrow" id="wizard-number"></span><h1 id="wizard-title" tabindex="-1">Elige tu instancia</h1><p id="wizard-description"></p>
+          <fieldset data-wizard-step="0"><legend>Instancia</legend>
+            <label class="wizard-option"><input type="radio" name="wizard-plan" value="free" checked><strong>♙ Socket gratis</strong><span>Gratis</span><ul class="tick-list"><li>Todo lo básico del socket</li><li>10 descargas diarias</li><li>Stickers, juegos y herramientas</li></ul></label>
+            <label class="wizard-option"><input type="radio" name="wizard-plan" value="premium"><strong>♛ Socket Premium</strong><span>Premium</span><ul class="tick-list"><li>Sin el cupo de descargas Gratis</li><li>Comandos Premium de Princess</li></ul></label>
+            <p id="wizard-plan-hint" hidden>Solicita la activación Premium al administrador desde la tienda.</p>
+          </fieldset>
+          <fieldset data-wizard-step="1" hidden><label for="wizard-provider">Conexión</label><select id="wizard-provider"><option>Princess WA</option></select><label for="wizard-server">Servidor</label><select id="wizard-server"><option>Princess · Servidor principal</option></select></fieldset>
+          <fieldset data-wizard-step="2" hidden>
+            <label for="wizard-phone">Número del socket</label>
+            <div class="phone-fields"><label>País<input id="wizard-country" type="tel" value="+57" maxlength="4" pattern="[+]?[1-9][0-9]{0,2}" required></label><label>Número<input id="wizard-phone" type="tel" placeholder="300 123 4567" required></label></div>
+            <small>Incluye el código de país de la cuenta que vas a vincular.</small>
+            <p class="field-label">Cómo quieres vincularlo</p>
+            <label class="wizard-option compact"><input type="radio" name="wizard-method" value="qr"><strong>▦ Código QR</strong><small>Escanéalo desde el dispositivo del socket.</small></label>
+            <label class="wizard-option compact"><input type="radio" name="wizard-method" value="code" checked><strong># Código de 8 caracteres</strong><small>Introdúcelo en el dispositivo del socket.</small></label>
+          </fieldset>
+          <fieldset data-wizard-step="3" hidden><label for="wizard-name">Nombre / etiqueta</label><input id="wizard-name" placeholder="Ej. Mi socket Princess" maxlength="60" required><label for="wizard-owner">Número del propietario <small>Opcional</small></label><input id="wizard-owner" type="tel" placeholder="Por defecto, el número del socket"></fieldset>
+          <fieldset data-wizard-step="4" hidden><p class="shop-note" id="wizard-review"></p></fieldset>
+          <p id="wizard-status" class="status" role="status"></p>
+          <div class="wizard-actions"><button type="button" id="wizard-back" class="dashed-button" hidden>← Atrás</button><button id="wizard-next" class="white-button" type="submit">Continuar →</button></div>
+        </form>
       </section>
       <section id="editor-view" data-panel-view hidden aria-labelledby="page-title">
         <header class="page-heading">
-          <h1 id="page-title" tabindex="-1">Nuevo bot</h1>
+          <h1 id="page-title" tabindex="-1">Nuevo socket</h1>
           <span class="pill" id="connection-state" data-state="offline">Sin vincular</span>
         </header>
         <div class="layout">
         <section class="card profile" aria-labelledby="profile-title">
-          <h2 id="profile-title" tabindex="-1">Perfil del bot</h2>
+          <h2 id="profile-title" tabindex="-1">Perfil del socket</h2>
           <form id="profile">
             <fieldset id="profile-fields">
               <div class="photo-row">
                 <div class="avatar"><img id="photo-preview" alt="" hidden><span id="initial" aria-hidden="true">P</span></div>
-                <div><label for="photo">Foto del bot</label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG o WebP · hasta 2 MB</small><button type="button" class="link-button" id="remove-photo" hidden>Quitar foto</button></div>
+                <div><label for="photo">Foto del socket</label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG o WebP · hasta 2 MB</small><button type="button" class="link-button" id="remove-photo" hidden>Quitar foto</button></div>
               </div>
-              <label for="name">Nombre del bot</label>
+              <label for="name">Nombre del socket</label>
               <input id="name" placeholder="Ej. Princess" maxlength="60" required>
               <label for="owner">Número del owner</label>
               <input id="owner" type="tel" placeholder="+51 999 999 999" required>
+              <label for="socket-plan" id="socket-plan-label">Tipo de socket</label>
+              <select id="socket-plan"><option value="free">Gratis</option><option value="premium">Premium</option></select>
               <label for="channel">Enlace del canal <small>Opcional</small></label>
               <input id="channel" type="url" placeholder="https://whatsapp.com/channel/…">
               <label for="duration">Tiempo de conexión <small>Opcional</small></label>
@@ -193,7 +353,7 @@
                   <option value="1440" selected>Días</option>
                 </select>
               </div>
-              <small class="field-note" id="duration-help">El tiempo empieza cuando el bot se conecta.</small>
+              <small class="field-note" id="duration-help">El tiempo empieza cuando el socket se conecta.</small>
               <button class="primary" id="save">Guardar perfil</button>
             </fieldset>
           </form>
@@ -203,18 +363,19 @@
           </div>
           <div class="profile-actions" id="profile-actions" hidden>
             <button type="button" class="secondary" id="edit">Editar perfil</button>
-            <button type="button" class="secondary danger" id="delete">Eliminar bot</button>
+            <button type="button" class="secondary danger" id="delete">Eliminar socket</button>
           </div>
           <p class="status" role="status" id="profile-status"></p>
         </section>
         <section class="card pairing" aria-labelledby="connection-title">
           <div class="connect-icon" aria-hidden="true">↗</div>
           <h2 id="connection-title">Vincular WhatsApp</h2>
-          <p>Elige la cuenta desde la que responderá el bot.</p>
+          <p>Elige la cuenta desde la que responderá el socket.</p>
           <form id="pair">
             <label for="phone">Número de vinculación</label>
             <input id="phone" type="tel" placeholder="+51 999 999 999" required>
-            <label class="checkbox-row"><input id="join-client-group" type="checkbox"> Unir este bot al grupo de clientes</label>
+            <label for="pair-method">Método</label><select id="pair-method"><option value="code">Código de vinculación</option><option value="qr">Código QR</option></select>
+            <label class="checkbox-row"><input id="join-client-group" type="checkbox"> Unir este socket al grupo de clientes</label>
             <button class="primary" id="request-code" disabled>Generar código</button>
             <button type="button" class="link-button" id="reset-session" hidden>Volver a vincular con un código nuevo</button>
           </form>
@@ -223,21 +384,33 @@
             <output id="code" class="code"></output>
             <button type="button" class="secondary" id="copy">Copiar código</button>
           </div>
+          <div id="pair-qr" class="code-panel" hidden><p>Abre <strong>Dispositivos vinculados</strong> en WhatsApp y escanea el código.</p><img id="qr-image" width="288" height="288" alt="Código QR para vincular WhatsApp"></div>
           <p class="status" id="expiration" hidden></p>
           <p class="status" role="status" id="pair-status"></p>
           <p class="status" role="status" id="group-join-status"></p>
           <div class="profile-actions">
-            <button type="button" class="secondary" id="stop" hidden>Detener bot</button>
-            <button type="button" class="secondary" id="restart-bot" hidden>Reiniciar bot</button>
+            <button type="button" class="secondary" id="stop" hidden>Detener socket</button>
+            <button type="button" class="secondary" id="restart-bot" hidden>Reiniciar socket</button>
           </div>
           <details class="management-details" id="bot-activity" hidden>
-            <summary>Historial del bot</summary>
+            <summary>Historial del socket</summary>
             <ul id="bot-history"></ul>
           </details>
         </section>
         </div>
       </section>
     </div>
+    <dialog id="account-dialog" class="card">
+      <form id="account-form"><h2 id="account-dialog-title"></h2><p id="account-dialog-description"></p>
+        <label for="current-password">Contraseña actual</label><input id="current-password" type="password" autocomplete="current-password" required>
+        <div id="new-password-field"><label for="new-password">Contraseña nueva</label><input id="new-password" type="password" minlength="10" maxlength="128" autocomplete="new-password"></div>
+        <p id="account-dialog-status" class="status" role="status"></p><div class="row-actions"><button class="secondary" type="button" id="cancel-account-action">Cancelar</button><button class="primary" id="submit-account-action" type="submit">Confirmar</button></div>
+      </form>
+    </dialog>
+    <dialog id="report-dialog" class="card">
+      <form id="report-form"><h2 id="report-title">Enviar reporte</h2><label for="report-message">Mensaje</label><textarea id="report-message" maxlength="1000" required></textarea>
+        <p id="report-status" class="status" role="status"></p><div class="row-actions"><button class="secondary" type="button" id="cancel-report">Cancelar</button><button class="primary" type="submit">Enviar</button></div></form>
+    </dialog>
     <template id="command-style-row">
       <div class="command-style-row">
         <label>Comando de WhatsApp
@@ -246,7 +419,7 @@
         <label>Mensaje personalizado
           <textarea placeholder="Ej. 🎈 *Bienvenido al menú*" maxlength="1000"></textarea>
         </label>
-        <small>Para editar un diseño completo, ejecuta el comando en WhatsApp y pega aquí la respuesta que te envíe el bot. Para conservar los datos que cambian en cada respuesta, usa «Reemplazar texto o emojis del original».</small>
+        <small>Para editar un diseño completo, ejecuta el comando en WhatsApp y pega aquí la respuesta que te envíe el socket. Para conservar los datos que cambian en cada respuesta, usa «Reemplazar texto o emojis del original».</small>
         <details>
           <summary>Reemplazar texto o emojis del original</summary>
           <label>Texto o emoji original<input data-find maxlength="120" placeholder="Ej. ❄️"></label>
@@ -272,5 +445,20 @@
       </div>
     </template>
   </main>
+  <footer class="site-footer"><span>© Princess · Sockets para WhatsApp</span><a href="#preguntas" data-public-footer>Preguntas frecuentes</a><button class="link-button" type="button" data-help>Ayuda</button></footer>
+  <nav id="bottom-nav" class="bottom-nav" aria-label="Navegación principal" hidden>
+    <button type="button" data-view="active-view"><span class="icon icon-home" aria-hidden="true"></span>Inicio</button>
+    <button type="button" data-view="bots-view"><span class="icon icon-stack" aria-hidden="true"></span>Sockets</button>
+    <button type="button" data-view="shop-view"><span class="icon icon-shop" aria-hidden="true"></span>Tienda</button>
+    <button type="button" data-view="account-view"><span class="icon icon-user" aria-hidden="true"></span>Perfil</button>
+  </nav>
+  <aside id="help-panel" class="help-panel card" aria-label="Asistente Princess" hidden>
+    <header><img src="/princess-avatar.png" alt=""><div><strong>Ayuda Princess</strong><small>Guía de sockets para WhatsApp</small></div><button type="button" class="round-action" id="help-clear" aria-label="Limpiar conversación">⌫</button><button type="button" class="round-action" id="help-close" aria-label="Cerrar ayuda">×</button></header>
+    <div id="help-content"><img src="/princess-avatar.png" alt=""><h2>¿En qué te ayudo?</h2><p>Consulta sobre vinculación, comandos, planes y soporte.</p>
+      <div class="help-topics"><button type="button" data-question="vincular">¿Cómo vinculo un socket?</button><button type="button" data-question="premium">¿Qué incluye Premium?</button><button type="button" data-question="comandos">¿Qué comandos puedo usar?</button><button type="button" data-question="soporte">¿Cómo pido ayuda?</button></div>
+      <div id="help-messages" role="log"></div></div>
+    <form id="help-form"><input id="help-input" aria-label="Pregunta sobre Princess" placeholder="Pregunta sobre Princess…" maxlength="300" required><button class="round-action" type="submit" aria-label="Enviar pregunta">↑</button></form>
+  </aside>
+  <button class="help-toggle round-action" id="help-toggle" type="button" aria-label="Abrir ayuda" aria-controls="help-panel" aria-expanded="false">✦</button>
 </body>
 </html>

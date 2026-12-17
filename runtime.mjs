@@ -1,5 +1,7 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile, symlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { commandAccess, socketPlan } from './socket-plan.mjs'
 
 const retiredSubbotPlugins = [
   'serbot-bots.js', 'serbot-code.js', 'serbot-delserbot.js', 'serbot-serbot.js', 'serbot-stop.js'
@@ -22,15 +24,37 @@ export async function prepareRuntime(source, target, profile) {
     await cp(join(source, name), join(target, name), { recursive: true, filter: path => !excluded.has(basename(path)) })
   }
   await Promise.all(retiredSubbotPlugins.map(name => rm(join(target, 'plugins', name), { force: true })))
-  if (profile.commandStyles?.length) {
-    const handler = join(target, 'handler.js')
-    const original = await readFile(handler, 'utf8')
-    const instrumented = replaceRequired(original, 'await plugin.call(this, m, extra)',
+  const handler = join(target, 'handler.js')
+  const free = socketPlan(profile) === 'free'
+  const styles = profile.commandStyles ?? []
+  let sourceHandler = await readFile(handler, 'utf8')
+  if (free) {
+    await cp(fileURLToPath(new URL('./socket-plan.mjs', import.meta.url)), join(target, 'socket-plan.mjs'))
+    sourceHandler = replaceRequired(sourceHandler, '                m.isCommand = true',
+      `                let planError
+                try {
+                    planError = panelFreeCommand(plugin, name)
+                } catch (error) {
+                    console.error('No se pudo registrar el uso del socket:', error)
+                    planError = 'No pudimos comprobar tu cupo de descargas. Intenta más tarde.'
+                }
+                if (planError) {
+                    await this.reply(m.chat, planError, m)
+                    break
+                }
+                m.isCommand = true`)
+    sourceHandler = `import { freeCommandPolicy } from './socket-plan.mjs'
+import { fileURLToPath as panelFileURLToPath } from 'node:url'
+const panelFreeCommand = freeCommandPolicy(panelFileURLToPath(new URL('../command-usage.json', import.meta.url)))
+` + sourceHandler
+  }
+  if (styles.length) {
+    const instrumented = replaceRequired(sourceHandler, 'await plugin.call(this, m, extra)',
       'await panelCommandReply(this, m, command, () => plugin.call(this, m, extra))')
-    await writeFile(handler, `import { AsyncLocalStorage as PanelReplyContext } from 'node:async_hooks'
+    sourceHandler = `import { AsyncLocalStorage as PanelReplyContext } from 'node:async_hooks'
 const panelReplyContext = new PanelReplyContext()
 const panelReplySockets = new WeakSet()
-const panelCommandStyles = new Map(${JSON.stringify(profile.commandStyles.map(style => [style.command, style]))})
+const panelCommandStyles = new Map(${JSON.stringify(styles.map(style => [style.command, style]))})
 
 async function panelCommandReply(socket, message, command, run) {
   const style = panelCommandStyles.get(command)
@@ -69,8 +93,9 @@ async function panelCommandReply(socket, message, command, run) {
   return panelReplyContext.run({ chat: message.chat, sender, style }, run)
 }
 
-` + instrumented)
+` + instrumented
   }
+  if (free || styles.length) await writeFile(handler, sourceHandler)
   await symlink(join(source, 'node_modules'), join(target, 'node_modules'), 'dir').catch(error => {
     if (error.code !== 'EEXIST') throw error
   })
@@ -92,7 +117,14 @@ async function panelCommandReply(socket, message, command, run) {
   let worker = await readFile(join(source, 'starlights.js'), 'utf8')
   const prompt = /    pairingNumber = await question\([\s\S]*?\n    \)/
   if (!prompt.test(worker)) throw new Error('Princess2 cambió su flujo de vinculación.')
-  worker = worker.replace(prompt, '    pairingNumber = process.env.PAIRING_NUMBER || ""')
+  worker = worker.replace(prompt, '    pairingNumber = process.env.PAIRING_METHOD === "qr" ? "" : process.env.PAIRING_NUMBER || ""')
+  worker = replaceRequired(worker, 'if (!/^\\d{10,15}$/.test(pairingNumber))',
+    'if (process.env.PAIRING_METHOD !== "qr" && !/^\\d{10,15}$/.test(pairingNumber))')
+  worker = replaceRequired(worker, '    global.stopped = connection', `    if (process.env.PAIRING_METHOD === 'qr' && update.qr && !state.creds.registered) {
+        const { default: QRCode } = await import('qrcode')
+        process.send?.({ type: 'qr', image: await QRCode.toDataURL(update.qr, { margin: 2, width: 288 }) })
+    }
+    global.stopped = connection`)
   worker = replaceRequired(worker, 'const code = await socket.requestPairingCode(pairingNumber)', `const code = await socket.requestPairingCode(pairingNumber)
             process.send?.({ type: 'code', code })`)
   worker = replaceRequired(worker, '            pairingCodeRequested = false', "            pairingCodeRequested = false\n            process.send?.({ type: 'pairing-error' })")
@@ -179,9 +211,11 @@ export async function listCommands(source) {
       : [...declaration.matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1])
     const help = code.match(/\.help\s*=\s*(\[[^\]]*\]|'[^']+'|"[^"]+")/)?.[1] || ''
     const tags = code.match(/\.tags\s*=\s*(\[[^\]]*\]|'[^']+'|"[^"]+")/)?.[1] || ''
+    const flags = [...tags.matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1])
+    const access = /\.premium\s*=\s*true\b/.test(code) ? 'premium' : commandAccess(flags, file)
     const metadata = [...(help + tags).matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1]).join(' ')
     return names.filter(name => /^[\p{L}\p{N}_-]{1,40}$/u.test(name)).map(command => ({
-      command: command.toLowerCase(),
+      command: command.toLowerCase(), access,
       description: [file.slice(0, -3).replaceAll('-', ' '), metadata, ...names.filter(name => name !== command)].join(' ').trim()
     }))
   }))

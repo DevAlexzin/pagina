@@ -1,6 +1,6 @@
 # Panel Princess
 
-Panel privado para crear perfiles de Princess2 con nombre, número del owner, foto y canal de WhatsApp. Cada perfil tiene su propio proceso, base de datos y sesión de WhatsApp.
+Panel Princess para crear y gestionar sockets de WhatsApp con Princess2. Cada socket tiene su propio proceso, perfil, base de datos y sesión.
 
 ## Ejecutar
 
@@ -18,18 +18,26 @@ npm start
 
 Abre `http://127.0.0.1:3000` e ingresa el valor de `PANEL_TOKEN`. Usa una clave persistente de al menos 24 caracteres al configurar el servicio. Para acceso remoto usa un proxy HTTPS. El servidor escucha en localhost por defecto. Puedes configurar `HOST`, `PORT`, `PRINCESS_DIR` y `DATA_DIR`.
 
-## Crear y vincular un bot
+## Crear y vincular un socket
 
-1. Guarda el perfil del bot. El número del owner da permisos de dueño. El número de vinculación es el de la cuenta desde la que responderá el bot.
-2. Escribe el número de vinculación y solicita el código. En el teléfono, abre **Dispositivos vinculados** y selecciona **Vincular con número de teléfono**.
-3. Si guardaste un enlace de canal, usa **Consultar ID del canal** con al menos un bot conectado. El panel consulta a WhatsApp y guarda el ID devuelto.
-4. Para editar un perfil activo, detén el bot, guarda los cambios e inicia de nuevo con el mismo número. Si la sesión sigue vigente se reutiliza.
+1. En **Mis sockets**, elige **Agregar socket** y sigue el asistente. El número del propietario da permisos de dueño en el socket.
+2. En WhatsApp, abre **Dispositivos vinculados**. Escanea el QR o elige **Vincular con número de teléfono** para ingresar el código que aparece en el panel.
+3. Si guardaste un enlace, usa **Consultar ID del canal** con un socket conectado.
+4. Para editar un socket activo, detenlo, guarda los cambios y reinícialo con la misma sesión.
 
-El bot usa la foto en el menú e intenta actualizar la foto de perfil de WhatsApp al conectar. WhatsApp puede rechazar ese cambio por restricciones de la cuenta. El panel no necesita una sesión del bot principal. Usa Princess2 como base y ejecuta cada perfil por separado en el mismo servidor.
+Cada socket nuevo se crea en el plan Gratis por defecto. Solo el administrador puede asignar Premium al crear el socket o desde su perfil cuando está detenido. Los perfiles creados antes de esta versión conservan sus permisos como Premium.
+
+Gratis permite 10 intentos de descarga por socket al día, con reinicio a las 00:00 UTC. El límite se aplica en el proceso que ejecuta los comandos de WhatsApp y conserva el uso al reiniciar el socket. Los comandos marcados como Premium, los comandos NSFW y los comandos de IA y Blackbox se reservan para Premium. Premium conserva las reglas que Princess2 ya aplica a sus comandos. No hay un cupo diario adicional para ese plan.
+
+La tienda muestra las duraciones y permite enviar solicitudes de Premium al administrador. El panel guarda las solicitudes, los reportes y las sugerencias en el directorio de datos. Todavía no procesa pagos ni genera facturas.
+
+## Pruebas
+
+Ejecuta `npm test` para comprobar las reglas de planes. Con `PRINCESS_DIR=/ruta/a/Princess2 npm test` se comprueba también que el adaptador genera procesos válidos con el checkout indicado.
 
 ## Datos
 
-La configuración y la sesión de cada bot viven en `data/<id>/` o en el directorio definido en `DATA_DIR`. Conserva ese volumen entre despliegues y restringe su acceso. El panel no devuelve archivos de sesión a la interfaz. Los comandos de ejecución de código, modificación de archivos del host y exportación de credenciales quedan fuera del entorno gestionado por el panel. El adaptador se comprobó con la revisión de Princess2 indicada arriba.
+La configuración y la sesión de cada socket viven en `data/<id>/` o en el directorio definido en `DATA_DIR`. Conserva ese volumen entre despliegues y restringe su acceso. El panel no devuelve archivos de sesión a la interfaz. Los comandos de ejecución de código, modificación de archivos del host y exportación de credenciales quedan fuera del entorno gestionado por el panel. El adaptador se comprobó con la revisión de Princess2 indicada arriba.
 
 ## Conectar Vercel al servidor
 
@@ -39,9 +47,9 @@ El origen HTTPS configurado es `https://pagina-dmiv.onrender.com`. Para usar otr
 
 ## Tiempo de conexión y gestión
 
-En el perfil puedes indicar una duración en minutos, horas o días (hasta 365 días). Un campo vacío permite que el bot siga activo hasta detenerlo. El plazo empieza cuando WhatsApp confirma la primera conexión y se conserva al pausar, reconectar o reiniciar el servicio con almacenamiento persistente. Al vencer, se detiene el proceso. Volver a iniciarlo después del vencimiento abre otro período. Si cambias la duración, el nuevo plazo empieza en la siguiente conexión.
+En el perfil puedes indicar una duración en minutos, horas o días (hasta 365 días). Un campo vacío permite que el socket siga activo hasta detenerlo. El plazo empieza cuando WhatsApp confirma la primera conexión y se conserva al pausar, reconectar o reiniciar el servicio con almacenamiento persistente. Al vencer, se detiene el proceso. Volver a iniciarlo después del vencimiento abre otro período. Si cambias la duración, el nuevo plazo empieza en la siguiente conexión.
 
-En **Mis bots** aparecen primero los conectados. Selecciona un bot para editarlo o eliminarlo. Editar un bot activo requiere detenerlo. Eliminar un bot borra sus datos y su sesión local. Para quitar también el dispositivo de la cuenta de WhatsApp, usa **Dispositivos vinculados** en el teléfono.
+En **Mis sockets** aparecen primero los conectados. Selecciona un socket para editarlo o eliminarlo. Editar un socket activo requiere detenerlo. Eliminar un socket borra sus datos y su sesión local. Para quitar también el dispositivo de la cuenta de WhatsApp, usa **Dispositivos vinculados** en el teléfono.
 
 ## Render
 
@@ -49,8 +57,8 @@ Usa Node.js 22, `npm run build:render` como **Build Command** y `npm start` como
 
 ## Accesos para clientes
 
-Entra con el usuario `admin` y usa `PANEL_TOKEN` como contraseña. En **Usuarios y planes** puedes crear cuentas con contraseña, días de acceso y un límite de bots, renovar sus días, cambiar la contraseña o suspender y reactivar el acceso. Las renovaciones suman días al tiempo restante o, si ya venció, cuentan desde el momento de la renovación. La reactivación de una cuenta suspendida conserva su fecha de vencimiento.
+Entra con el usuario `admin` y usa `PANEL_TOKEN` como contraseña. En **Usuarios y planes** puedes crear cuentas con contraseña, días de acceso y un límite de sockets, renovar sus días, cambiar la contraseña o suspender y reactivar el acceso. Las renovaciones suman días al tiempo restante o, si ya venció, cuentan desde el momento de la renovación. La reactivación de una cuenta suspendida conserva su fecha de vencimiento.
 
-Los clientes entran por la misma página con su usuario y contraseña. Solo pueden gestionar los bots que crearon. Los perfiles que ya existían son del administrador. Cuando vence o se suspende un acceso, sus bots se detienen y los perfiles quedan guardados. Después de renovar o reactivar, el cliente puede iniciar sus bots de nuevo con su sesión guardada. El tiempo de conexión por bot sigue siendo independiente del acceso al panel.
+Los clientes entran por la misma página con su usuario y contraseña. Solo pueden gestionar los sockets que crearon. Los perfiles que ya existían son del administrador. Cuando vence o se suspende un acceso, sus sockets se detienen y los perfiles quedan guardados. Después de renovar o reactivar, el cliente puede iniciar sus sockets de nuevo con su sesión guardada. El tiempo de conexión por socket sigue siendo independiente del acceso al panel.
 
 Para vender cuentas, usa un servicio que se mantenga activo y monta un disco persistente para `DATA_DIR`. Ahí se guardan las cuentas, los vencimientos y las sesiones de WhatsApp. En Render Free, los procesos pueden dormirse y los datos locales pueden perderse al reiniciar o desplegar.

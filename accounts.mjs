@@ -54,16 +54,16 @@ export async function openAccounts(data, secret, fault) {
           account.hash = (await derive(password, account.salt, 64)).toString('hex')
           account.version = randomBytes(16).toString('hex')
           if (old) break
-          account.botLimit = bounded(body.botLimit, 100, 'El límite debe estar entre 1 y 100 bots.')
+          account.botLimit = bounded(body.botLimit, 100, 'El límite debe estar entre 1 y 100 sockets.')
           account.expiresAt = Date.now() + bounded(body.days, 365, 'Indica entre 1 y 365 días.') * day
           break
         }
         case 'renew':
           account.expiresAt = Math.max(Date.now(), old.expiresAt) + bounded(body.days, 365, 'Indica entre 1 y 365 días.') * day
-          if (body.botLimit !== undefined) account.botLimit = bounded(body.botLimit, 100, 'El límite debe estar entre 1 y 100 bots.')
+          if (body.botLimit !== undefined) account.botLimit = bounded(body.botLimit, 100, 'El límite debe estar entre 1 y 100 sockets.')
           break
         case 'limit':
-          account.botLimit = bounded(body.botLimit, 100, 'El límite debe estar entre 1 y 100 bots.')
+          account.botLimit = bounded(body.botLimit, 100, 'El límite debe estar entre 1 y 100 sockets.')
           break
         case 'delete':
           account.deleted = true
@@ -124,8 +124,13 @@ export async function openAccounts(data, secret, fault) {
       return null
     }
   }
+  async function updateSelf(username, body) {
+    const valid = await login({ username, password: body.currentPassword })
+    if (!authenticate(valid)) throw fault(409, 'La cuenta cambió. Vuelve a iniciar sesión.')
+    return update(username, { action: body.action, password: body.password })
+  }
   return {
-    login, authenticate, update,
+    login, authenticate, update, updateSelf,
     list: () => [...accounts.values()].filter(account => !account.deleted).map(summary),
     canRun: username => !username || active(accounts.get(username))
   }

@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openAccounts } from './accounts.mjs'
 import { listCommands, prepareRuntime } from './runtime.mjs'
+import { socketPlan } from './socket-plan.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const data = resolve(process.env.DATA_DIR || join(root, 'data'))
@@ -147,7 +148,8 @@ function scheduleExpiration(bot, worker) {
   if (bot.expiresAt == null) return
   if (expired(bot)) {
     bot.code = ''
-    bot.error = 'Terminó el tiempo de conexión del bot.'
+    bot.qr = ''
+    bot.error = 'Terminó el tiempo de conexión del socket.'
     record(bot, bot.error)
     worker.kill()
     return
@@ -171,12 +173,12 @@ async function stopWorker(bot) {
 
 function view(bot, showPhoto = true) {
   const { photo, enabled, commandStyles, ...profile } = bot.profile
-  return { ...profile, ...(showPhoto ? { photo, commandStyles, history: bot.history ?? [] } : {}), state: expired(bot) ? 'expired' : bot.state, code: bot.code, error: bot.error,
+  return { ...profile, ...(showPhoto ? { photo, commandStyles, qr: bot.qr ?? '', code: bot.code, history: bot.history ?? [] } : {}), plan: socketPlan(profile), state: expired(bot) ? 'expired' : bot.state, error: bot.error,
     durationMinutes: profile.durationMinutes ?? null, expiresAt: bot.expiresAt ?? null, groupJoinStatus: bot.groupJoinStatus ?? null }
 }
 
 async function start(bot) {
-  if (bot.worker) throw fault(409, 'El bot ya se está conectando o está conectado.')
+  if (bot.worker) throw fault(409, 'El socket ya se está conectando o está conectado.')
   const profile = bot.profile
   const runtime = join(data, profile.id, 'runtime')
   try {
@@ -196,6 +198,7 @@ async function start(bot) {
     env: {
       PATH: process.env.PATH, NODE_ENV: 'production',
       FORCED_COLOR: '0', PAIRING_NUMBER: profile.phone,
+      PAIRING_METHOD: profile.pairingMethod || 'code',
       BOT_HAS_PHOTO: profile.photo ? '1' : '',
       BOT_JOIN_CLIENT_GROUP: profile.joinClientGroup ? '1' : '',
       ...(process.env.NODE_EXTRA_CA_CERTS && { NODE_EXTRA_CA_CERTS: process.env.NODE_EXTRA_CA_CERTS }),
@@ -206,6 +209,7 @@ async function start(bot) {
   bot.state = 'connecting'
   bot.error = ''
   bot.code = ''
+  bot.qr = ''
   scheduleExpiration(bot, worker)
   const timer = setTimeout(() => {
     bot.error = 'La vinculación agotó el tiempo de espera. Inténtalo de nuevo.'
@@ -219,10 +223,18 @@ async function start(bot) {
           bot.state = 'code'
         }
         break
+      case 'qr':
+        if (profile.pairingMethod === 'qr' && ['connecting', 'qr'].includes(bot.state) &&
+          typeof message.image === 'string' && message.image.length < 50_000 && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(message.image)) {
+          bot.qr = message.image
+          bot.state = 'qr'
+        }
+        break
       case 'connected':
         clearTimeout(timer)
         if (expired(bot)) return scheduleExpiration(bot, worker)
         bot.code = ''
+        bot.qr = ''
         bot.error = ''
         bot.state = 'connected'
         record(bot, 'Conectado a WhatsApp.')
@@ -232,7 +244,7 @@ async function start(bot) {
           bot.deadlineWrite = writeFile(path + '.tmp', String(bot.expiresAt), { mode: 0o600 })
             .then(() => rename(path + '.tmp', path))
             .catch(() => {
-              bot.error = 'No se pudo guardar el vencimiento. El bot se detuvo.'
+              bot.error = 'No se pudo guardar el vencimiento. El socket se detuvo.'
               worker.kill()
             })
           scheduleExpiration(bot, worker)
@@ -240,16 +252,17 @@ async function start(bot) {
         break
       case 'closed': {
         const reason = Number.isInteger(message.reason) ? message.reason : null
-        console.warn(`[WhatsApp] Bot ${profile.id} desconectado. Código: ${reason ?? 'desconocido'}.`)
+        console.warn(`[WhatsApp] Socket ${profile.id} desconectado. Código: ${reason ?? 'desconocido'}.`)
         record(bot, message.loggedOut ? 'WhatsApp cerró la sesión. Requiere vinculación.' :
           `Conexión interrumpida${reason == null ? '.' : ` (código ${reason}).`}`)
-        const issuedCode = bot.state === 'code'
+        const issuedCode = ['code', 'qr'].includes(bot.state)
         bot.code = ''
+        bot.qr = ''
         bot.state = 'connecting'
         if (message.loggedOut) {
           bot.error = issuedCode
-            ? 'WhatsApp rechazó ese intento. Genera un código nuevo e ingrésalo en la cuenta del número indicado.'
-            : 'WhatsApp cerró la sesión anterior (código 401). Genera un código nuevo para volver a vincular.'
+            ? 'WhatsApp rechazó ese intento. Genera una vinculación nueva con la cuenta indicada.'
+            : 'WhatsApp cerró la sesión anterior (código 401). Genera una vinculación nueva.'
           bot.sessionRevoked = true
           bot.revocationWrite = writeFile(revokedPath(profile.id), '', { mode: 0o600 }).catch(error => {
             console.warn('No se pudo guardar el estado de la sesión revocada:', error.code)
@@ -275,23 +288,24 @@ async function start(bot) {
     clearTimeout(bot.expirationTimer)
     bot.worker = null
     bot.code = ''
+    bot.qr = ''
     bot.state = 'offline'
     bot.error ||= 'El proceso de WhatsApp se detuvo.'
   }
   worker.once('exit', (code, signal) => {
     if (code) record(bot, `El proceso se cerró (código ${code}).`)
-    if (code || signal) console.warn(`[WhatsApp] Proceso del bot ${profile.id} finalizado: ${signal ?? code}.`)
+    if (code || signal) console.warn(`[WhatsApp] Proceso del socket ${profile.id} finalizado: ${signal ?? code}.`)
     reset()
   })
   worker.once('error', error => {
-    console.warn(`[WhatsApp] No se pudo ejecutar el bot ${profile.id}: ${error.code ?? 'error desconocido'}.`)
+    console.warn(`[WhatsApp] No se pudo ejecutar el socket ${profile.id}: ${error.code ?? 'error desconocido'}.`)
     reset()
   })
 }
 
 function getChannelId(url, canAccess) {
   const active = [...bots.values()].find(bot => canAccess(bot) && bot.state === 'connected' && bot.worker?.connected)
-  if (!active) throw fault(409, 'Vincula un bot antes de consultar el ID del canal.')
+  if (!active) throw fault(409, 'Vincula un socket antes de consultar el ID del canal.')
   const invite = channelPattern.exec(url)?.[1]
   return new Promise((resolve, reject) => {
     const request = randomUUID()
@@ -360,7 +374,21 @@ async function api(req, res, path) {
   const account = admin ? null : accounts.authenticate(authorization.startsWith('Bearer ') ? authorization.slice(7) : '')
   if (!admin && !account) throw fault(401, 'Credenciales de acceso incorrectas.')
   const canAccess = bot => admin || bot.profile.account === account.username
-  if (req.method === 'GET' && path === '/api/bots/account') return json(res, 200, { admin, account })
+  if (path === '/api/bots/account') {
+    if (req.method === 'GET') return json(res, 200, { admin, account })
+    if (req.method === 'POST') {
+      if (admin) throw fault(403, 'La contraseña del administrador se configura en el servidor.')
+      const body = await readBody(req)
+      if (!['password', 'delete'].includes(body.action)) throw fault(400, 'Elige una acción de cuenta válida.')
+      try { await accounts.updateSelf(account.username, body) }
+      catch (error) {
+        if (error.status === 401) throw fault(403, 'La contraseña actual es incorrecta.')
+        throw error
+      }
+      enforceAccountAccess()
+      return json(res, 200, { updated: true })
+    }
+  }
   if (path === '/api/bots/users') {
     if (!admin) throw fault(403, 'Solo el administrador puede gestionar usuarios.')
     if (req.method === 'GET') return json(res, 200, accounts.list())
@@ -372,6 +400,35 @@ async function api(req, res, path) {
     }
   }
   if (req.method === 'GET' && path === '/api/bots') return json(res, 200, [...bots.values()].filter(canAccess).map(bot => view(bot, false)))
+  if (path === '/api/bots/reports') {
+    const file = join(data, 'reports.json')
+    const readReports = async () => {
+      try { return JSON.parse(await readFile(file, 'utf8')) }
+      catch (error) { if (error.code === 'ENOENT') return []; throw error }
+    }
+    const author = account?.username ?? 'admin'
+    if (req.method === 'GET') return json(res, 200, (await readReports()).filter(report => admin || report.author === author))
+    if (req.method === 'POST') {
+      const body = await readBody(req)
+      const message = typeof body.message === 'string' ? body.message.trim() : ''
+      if (!message || message.length > 1000 || !['problem', 'suggestion', 'premium'].includes(body.kind)) {
+        throw fault(400, 'Escribe un mensaje válido de hasta 1000 caracteres.')
+      }
+      if (operations.has('reports')) throw fault(409, 'Ya hay un reporte en curso. Intenta de nuevo.')
+      operations.add('reports')
+      try {
+        const reports = await readReports()
+        if (reports.length >= 1000) throw fault(409, 'La bandeja de reportes está llena.')
+        const report = { id: randomUUID(), kind: body.kind, message, author, at: Date.now() }
+        if (reports.some(entry => entry.author === author && report.at - entry.at < 10_000)) {
+          throw fault(429, 'Espera unos segundos antes de enviar otro reporte.')
+        }
+        await writeFile(file + '.tmp', JSON.stringify([report, ...reports]), { mode: 0o600 })
+        await rename(file + '.tmp', file)
+        return json(res, 201, report)
+      } finally { operations.delete('reports') }
+    }
+  }
   if (req.method === 'GET' && path === '/api/bots/commands') {
     try { return json(res, 200, await listCommands(source)) }
     catch (error) {
@@ -392,7 +449,7 @@ async function api(req, res, path) {
   }
   const match = /^\/api\/bots\/([a-f0-9-]{36})(?:\/(pair|channel|stop|restart|delete|commands))?$/.exec(path)
   const bot = match && bots.get(match[1])
-  if (bot && !canAccess(bot)) throw fault(404, 'Bot no encontrado.')
+  if (bot && !canAccess(bot)) throw fault(404, 'Socket no encontrado.')
   if (req.method === 'GET' && bot && !match[2]) return json(res, 200, view(bot))
   if (req.method !== 'POST' || (!bot && path !== '/api/bots')) throw fault(404, 'Ruta no encontrada.')
   const body = await readBody(req)
@@ -403,9 +460,9 @@ async function api(req, res, path) {
   try {
     if (account && !accounts.canRun(account.username)) throw fault(403, 'Tu acceso ya no está activo.')
     if (!bot && account && [...bots.values()].filter(canAccess).length >= account.botLimit) {
-      throw fault(409, 'Alcanzaste el límite de bots de tu cuenta.')
+      throw fault(409, 'Alcanzaste el límite de sockets de tu cuenta.')
     }
-    if (bot && bots.get(id) !== bot) throw fault(404, 'El bot ya no existe.')
+    if (bot && bots.get(id) !== bot) throw fault(404, 'El socket ya no existe.')
     if (bot && match[2] === 'commands') {
       await save(bot, { ...bot.profile, commandStyles: validateCommandStyles(body.commandStyles) })
       return json(res, 200, view(bot))
@@ -417,13 +474,15 @@ async function api(req, res, path) {
       await rename(join(data, id), removed)
       bots.delete(id)
       await rm(removed, { recursive: true, force: true }).catch(() => {
-        console.warn('No se pudo limpiar por completo el directorio del bot eliminado.')
+        console.warn('No se pudo limpiar por completo el directorio del socket eliminado.')
       })
       return json(res, 200, { deleted: id })
     }
     if (bot && match[2] === 'pair') {
-      if (bot.worker) throw fault(409, 'Este bot ya tiene un proceso activo.')
+      if (bot.worker) throw fault(409, 'Este socket ya tiene un proceso activo.')
       const number = phone(body.phone)
+      const pairingMethod = body.method ?? 'code'
+      if (!['code', 'qr'].includes(pairingMethod)) throw fault(400, 'Elige código o QR para vincular.')
       await bot.revocationWrite
       const revoked = bot.sessionRevoked || await isRevoked(id)
       if (!revoked && await hasSession(id) && number !== bot.profile.phone) throw fault(409, 'Este perfil ya tiene una sesión. Crea otro perfil para otro número.')
@@ -437,20 +496,20 @@ async function api(req, res, path) {
         await rm(deadlinePath(id), { force: true })
         bot.expiresAt = null
       }
-      await save(bot, { ...bot.profile, phone: number, enabled: true, joinClientGroup: body.joinClientGroup === true })
+      await save(bot, { ...bot.profile, phone: number, pairingMethod, enabled: true, joinClientGroup: body.joinClientGroup === true })
       await start(bot)
       return json(res, 202, view(bot))
     }
     if (bot && match[2] === 'restart') {
       await bot.revocationWrite
-      if (expired(bot)) throw fault(409, 'El plazo del bot venció. Actívalo desde Vincular WhatsApp.')
+      if (expired(bot)) throw fault(409, 'El plazo del socket venció. Actívalo desde Vincular WhatsApp.')
       if (!accounts.canRun(bot.profile.account)) throw fault(409, 'La cuenta del cliente ya no está activa.')
       if (!bot.profile.phone || bot.sessionRevoked || await isRevoked(id) || !await hasSession(id)) {
-        throw fault(409, 'Este bot necesita vincular WhatsApp.')
+        throw fault(409, 'Este socket necesita vincular WhatsApp.')
       }
       if (bot.worker && bot.state !== 'connected') throw fault(409, 'Espera a que termine la conexión.')
       await stopWorker(bot)
-      if (bot.sessionRevoked || await isRevoked(id)) throw fault(409, 'WhatsApp cerró la sesión. Vuelve a vincular el bot.')
+      if (bot.sessionRevoked || await isRevoked(id)) throw fault(409, 'WhatsApp cerró la sesión. Vuelve a vincular el socket.')
       await save(bot, { ...bot.profile, enabled: true })
       record(bot, 'Reinicio solicitado desde el panel.')
       await start(bot)
@@ -471,15 +530,19 @@ async function api(req, res, path) {
       if (bot.worker?.connected) bot.worker.send({ type: 'channel-config', id: channelId }, () => {})
       return json(res, 200, view(bot))
     }
-    if (bot?.worker) throw fault(409, 'Detén el bot antes de editar su perfil.')
+    if (bot?.worker) throw fault(409, 'Detén el socket antes de editar su perfil.')
     const name = String(body.name || '').trim()
     if (!name || name.length > 60 || /[\u0000-\u001f\u007f,;\\]/.test(name)) throw fault(400, 'Escribe un nombre de entre 1 y 60 caracteres, sin saltos de línea ni separadores de vCard.')
+    const plan = body.plan ?? (bot ? socketPlan(bot.profile) : 'free')
+    if (!['free', 'premium'].includes(plan)) throw fault(400, 'Elige un plan válido.')
+    if (!admin && plan !== (bot ? socketPlan(bot.profile) : 'free')) throw fault(403, 'Un administrador debe activar el plan Premium.')
     const channel = channelUrl(body.channel)
     const durationMinutes = duration(body.durationMinutes === undefined ? bot?.profile.durationMinutes : body.durationMinutes)
     const entry = bot ?? { state: 'offline', code: '', error: '' }
     const previousDuration = bot?.profile.durationMinutes ?? null
     await save(entry, {
-      id, name, owner: phone(body.owner), photo: photoData(body.photo), channel,
+      id, name, owner: phone(body.owner), photo: photoData(body.photo), channel, plan,
+      pairingMethod: bot?.profile.pairingMethod ?? 'code',
       account: bot?.profile.account ?? account?.username ?? null,
       channelId: channel === bot?.profile.channel ? bot.profile.channelId : '',
       phone: bot?.profile.phone || '', enabled: false, durationMinutes,
@@ -515,6 +578,7 @@ function enforceAccountAccess() {
       bot.error = 'El acceso del cliente venció o está suspendido.'
       record(bot, bot.error)
       bot.code = ''
+      bot.qr = ''
       bot.worker.kill()
     }
   }
@@ -525,7 +589,11 @@ setInterval(enforceAccountAccess, 5000).unref()
 const assets = {
   '/': ['index.html', 'text/html'],
   '/app.js': ['app.js', 'text/javascript'],
-  '/styles.css': ['styles.css', 'text/css']
+  '/styles.css': ['styles.css', 'text/css'],
+  '/panel-icons.woff2': ['panel-icons.woff2', 'font/woff2'],
+  '/outfit.woff2': ['outfit.woff2', 'font/woff2'],
+  '/princess.jpg': ['princess.jpg', 'image/jpeg'],
+  '/princess-avatar.png': ['princess-avatar.png', 'image/png']
 }
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -551,7 +619,7 @@ const server = createServer(async (req, res) => {
     if (req.method !== 'GET' || !Object.hasOwn(assets, path)) throw fault(404, 'Ruta no encontrada.')
     const [file, type] = assets[path]
     const content = await readFile(join(root, 'public', file))
-    res.writeHead(200, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-cache' })
+    res.writeHead(200, { 'Content-Type': /^(image|font)\//.test(type) ? type : type + '; charset=utf-8', 'Cache-Control': 'no-cache' })
     res.end(content)
   } catch (error) {
     if (!error.status) console.error(error.message)

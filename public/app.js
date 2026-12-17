@@ -9,17 +9,22 @@ let refreshTimer
 let selection = 0
 let listStamp = ''
 let currentAccount = null
+let isAdmin = false
+let currentSockets = []
+let socketFilter = 'all'
+let afterLogin = 'active-view'
 let botCount = 0
 const states = {
   offline: 'Desconectado', connecting: 'Conectando', code: 'Esperando vínculo',
-  connected: 'Conectado', expired: 'Vencido'
+  qr: 'Esperando QR', connected: 'Conectado', expired: 'Vencido'
 }
 const expirationFormat = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
 
 const themeButtons = document.querySelectorAll('[data-theme-choice]')
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme
-  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#10101a' : '#f7f5fc'
+  $('theme-toggle').firstElementChild.className = 'icon ' + (theme === 'dark' ? 'icon-moon' : 'icon-sun')
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#08070a' : '#f7f5fc'
   for (const button of themeButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme))
   }
@@ -41,7 +46,7 @@ const hueInput = $('palette-hue')
 const hexInput = $('panel-hex')
 const slots = document.querySelectorAll('[data-palette-slot]')
 const swatches = document.querySelectorAll('[data-panel-color]')
-const defaultColors = ['#884fee', '#4e54d9']
+const defaultColors = ['#8b57f5', '#6f2bd8']
 const hexPattern = /^#[0-9a-f]{6}$/i
 const clampUnit = value => Math.max(0, Math.min(1, value))
 let paletteColors = [...defaultColors]
@@ -203,7 +208,7 @@ function status(id, message = '', error = false) {
   $(id).dataset.error = String(error)
 }
 
-function showLogin() {
+function showLogin(showAccess = true) {
   ++selection
   clearTimeout(refreshTimer)
   token = ''
@@ -215,18 +220,28 @@ function showLogin() {
   $('navigation').hidden = true
   $('menu-toggle').hidden = true
   $('session-button').hidden = true
-  $('access').hidden = false
+  $('access').hidden = !showAccess
+  $('landing').hidden = showAccess
+  $('public-nav').hidden = false
+  $('public-access').hidden = false
+  $('bottom-nav').hidden = true
+  $('community-shortcut').hidden = true
+  $('notifications').hidden = true
   $('users-nav').hidden = true
   for (const view of document.querySelectorAll('[data-panel-view]')) view.hidden = true
   $('user-form').reset()
   $('user-list').replaceChildren()
   renderBotList('active-bots', 'active-empty', [], true)
-  renderBotList('bots', 'bots-empty', [], false)
+  currentSockets = []
+  socketFilter = 'all'
+  $('socket-search').value = ''
+  renderSocketFilters()
   status('active-status')
   status('bots-status')
   botCount = 0
   profile = null
   currentAccount = null
+  isAdmin = false
 }
 
 function preview() {
@@ -240,8 +255,8 @@ function preview() {
 
 function renderState() {
   const state = profile?.state ?? 'offline'
-  const active = ['connecting', 'code', 'connected'].includes(state)
-  $('page-title').textContent = profile?.name ?? 'Nuevo bot'
+  const active = ['connecting', 'code', 'qr', 'connected'].includes(state)
+  $('page-title').textContent = profile?.name ?? 'Nuevo socket'
   $('connection-state').dataset.state = state
   $('connection-state').textContent = states[state]
   $('profile-actions').hidden = !profile
@@ -253,9 +268,11 @@ function renderState() {
   $('request-code').disabled = !profile || active
   $('reset-session').hidden = !profile?.phone || active
   $('phone').disabled = active
+  $('pair-method').disabled = active
+  $('socket-plan').disabled = !isAdmin || active
   $('join-client-group').disabled = active
   status('group-join-status', {
-    joined: 'El bot se unió al grupo de clientes.',
+    joined: 'El socket se unió al grupo de clientes.',
     unconfirmed: 'WhatsApp no confirmó el ingreso. Revisa si el grupo requiere aprobación.',
     failed: 'WhatsApp no pudo completar el ingreso automático al grupo.'
   }[profile?.groupJoinStatus] ?? '')
@@ -273,6 +290,10 @@ function renderState() {
     history.push(empty)
   }
   $('bot-history').replaceChildren(...history)
+  $('pair-qr').hidden = !profile?.qr
+  if (profile?.qr) {
+    if ($('qr-image').getAttribute('src') !== profile.qr) $('qr-image').src = profile.qr
+  } else $('qr-image').removeAttribute('src')
   $('pair-code').hidden = !profile?.code
   $('code').textContent = profile?.code || ''
   $('lookup').disabled = !profile?.channel
@@ -322,7 +343,7 @@ function addCommandStyle({ command = '', template = '', find = '', replace = '' 
     for (const part of text.split(/(\{respuesta\}|\*[^*\n]+\*|_[^_\n]+_)/g)) {
       if (part === originalReply) {
         const original = document.createElement('span')
-        original.textContent = 'Respuesta original del bot'
+        original.textContent = 'Respuesta original del socket'
         original.className = 'command-preview-original'
         preview.append(original)
       } else if (part.length > 2 && (part.startsWith('*') && part.endsWith('*') || part.startsWith('_') && part.endsWith('_'))) {
@@ -419,7 +440,7 @@ function renderCommandResults() {
     button.type = 'button'
     button.className = 'secondary'
     button.textContent = '.' + item.command
-    button.title = item.description
+    button.title = item.description + (item.access === 'premium' ? ' · Premium' : item.access === 'download' ? ' · Sujeto al cupo Gratis' : '')
     button.addEventListener('click', () => openCommandStyle(item.command))
     results.append(button)
   }
@@ -455,11 +476,11 @@ async function showCommands(version) {
   $('command-results').replaceChildren()
   status('commands-status')
   select.disabled = true
-  select.replaceChildren(new Option('Cargando bots…', ''))
+  select.replaceChildren(new Option('Cargando sockets…', ''))
   await loadCommandBot()
   const bots = await request('')
   if (version !== selection) return
-  select.replaceChildren(new Option(bots.length ? 'Elige un bot' : 'No hay bots guardados', ''))
+  select.replaceChildren(new Option(bots.length ? 'Elige un bot' : 'No hay sockets guardados', ''))
   select.disabled = bots.length === 0
   for (const bot of bots) select.add(new Option(bot.name, bot.id))
   if (bots.length === 1) {
@@ -489,7 +510,7 @@ $('command-form').addEventListener('submit', async event => {
       replace: row.querySelector('[data-replace]').value
     }))
     await request('/' + id + '/commands', { commandStyles })
-    if (version === commandLoad) status('commands-status', 'Cambios guardados. Vuelve a iniciar el bot para aplicarlos.')
+    if (version === commandLoad) status('commands-status', 'Cambios guardados. Vuelve a iniciar el socket para aplicarlos.')
   } catch (error) {
     if (version === commandLoad) status('commands-status', error.message, true)
   } finally { $('save-command-styles').disabled = false }
@@ -501,6 +522,8 @@ function showProfile(next) {
   $('owner').value = next?.owner || ''
   $('channel').value = next?.channel || ''
   $('phone').value = next?.phone || ''
+  $('pair-method').value = next?.pairingMethod || 'code'
+  $('socket-plan').value = next?.plan || 'free'
   $('join-client-group').checked = next?.joinClientGroup === true
   const minutes = next?.durationMinutes
   const unit = !minutes || minutes % 1440 === 0 ? 1440 : minutes % 60 === 0 ? 60 : 1
@@ -522,8 +545,9 @@ function setMenu(open) {
 
 function showView(id) {
   for (const view of document.querySelectorAll('[data-panel-view]')) view.hidden = view.id !== id
-  for (const button of $('navigation').querySelectorAll('[data-view]')) {
-    if (button.dataset.view === id) button.setAttribute('aria-current', 'page')
+  const section = ['editor-view', 'wizard-view'].includes(id) ? 'bots-view' : id
+  for (const button of document.querySelectorAll('#navigation [data-view], #bottom-nav [data-view]')) {
+    if (button.dataset.view === section) button.setAttribute('aria-current', 'page')
     else button.removeAttribute('aria-current')
   }
   setMenu(false)
@@ -560,6 +584,10 @@ function renderBotList(id, empty, bots, activeOnly) {
     const name = document.createElement('strong')
     name.textContent = bot.name
     detail.append(name)
+    const plan = document.createElement('small')
+    plan.textContent = bot.plan === 'premium' ? 'Premium' : 'Gratis'
+    if (bot.phone) plan.textContent += ' · +' + bot.phone
+    detail.append(plan)
     if (bot.state === 'connected') {
       const description = document.createElement('small')
       description.textContent = bot.expiresAt ? 'Se apaga el ' + expirationFormat.format(bot.expiresAt) : 'Sin límite de tiempo'
@@ -584,12 +612,15 @@ async function refreshList() {
   const session = token
   const bots = await request('')
   if (session !== token) return
+  currentSockets = bots
   botCount = bots.length
   const soon = timestamp => timestamp != null && timestamp > Date.now() && timestamp - Date.now() <= 3 * 86_400_000
   const notices = bots.filter(bot => soon(bot.expiresAt))
     .map(bot => `${bot.name} se apaga el ${expirationFormat.format(bot.expiresAt)}.`)
   if (soon(currentAccount?.expiresAt)) notices.unshift(`Tu plan vence el ${expirationFormat.format(currentAccount.expiresAt)}.`)
   const noticeList = $('panel-notices')
+  $('notice-count').textContent = String(notices.length)
+  $('notice-count').hidden = !notices.length
   noticeList.hidden = !notices.length
   noticeList.replaceChildren(...notices.map(message => {
     const item = document.createElement('li')
@@ -597,15 +628,15 @@ async function refreshList() {
     return item
   }))
   renderAccountSummary()
-  const stamp = JSON.stringify(bots.map(({ id, name, state, expiresAt }) => [id, name, state, expiresAt]))
+  const stamp = JSON.stringify(bots.map(({ id, name, state, expiresAt, phone, plan }) => [id, name, state, expiresAt, phone, plan]))
   if (stamp === listStamp) return
   listStamp = stamp
   const active = bots.filter(bot => bot.state === 'connected')
   $('active-count').textContent = String(active.length)
   $('saved-count').textContent = String(bots.length)
-  $('pending-count').textContent = String(bots.filter(bot => ['connecting', 'code'].includes(bot.state)).length)
+  $('pending-count').textContent = String(bots.filter(bot => ['connecting', 'code', 'qr'].includes(bot.state)).length)
   renderBotList('active-bots', 'active-empty', active, true)
-  renderBotList('bots', 'bots-empty', bots, false)
+  renderSocketFilters()
 }
 
 function renderAccountSummary() {
@@ -613,7 +644,17 @@ function renderAccountSummary() {
   const username = account?.username ?? 'admin'
   $('account-name').textContent = username
   $('session-name').textContent = username
-  $('session-initial').textContent = username[0].toUpperCase()
+  const initial = username[0].toUpperCase()
+  $('session-initial').textContent = initial
+  $('hero-initial').textContent = initial
+  $('hero-account').textContent = '@' + username
+  $('account-initial').textContent = initial
+  $('account-type').textContent = isAdmin ? 'Administrador' : 'Cliente'
+  $('change-password').disabled = isAdmin
+  $('delete-account').hidden = isAdmin
+  const premium = currentSockets.filter(socket => socket.plan === 'premium').length
+  $('account-plans').textContent = premium ? `${premium} de ${botCount} sockets tienen acceso Premium.` : 'Aún no tienes sockets con acceso Premium.'
+  renderAccountPhoto()
   $('account-quota').textContent = account ? `${botCount}/${account.botLimit}` : `${botCount} · Sin límite`
   $('account-expiration').textContent = account ? 'Vence el ' + expirationFormat.format(account.expiresAt) : ''
   if (!account) {
@@ -632,16 +673,25 @@ function renderAccountSummary() {
 async function openPanel() {
   const { admin, account } = await request('/account')
   currentAccount = account
+  isAdmin = admin
   await refreshList()
   $('users-nav').hidden = !admin
   showProfile(null)
   $('access').hidden = true
+  $('landing').hidden = true
+  $('public-nav').hidden = true
+  $('public-access').hidden = true
+  $('bottom-nav').hidden = false
+  $('community-shortcut').hidden = false
+  $('notifications').hidden = false
   document.body.setAttribute('data-panel-open', '')
   $('navigation').hidden = false
   $('menu-toggle').hidden = false
-  $('session-button').hidden = false
+  $('session-button').hidden = true
   $('dashboard').hidden = false
-  showView('active-view')
+  showView(afterLogin)
+  afterLogin = 'active-view'
+  refreshCommandCount()
 }
 
 $('login').addEventListener('submit', async event => {
@@ -715,7 +765,7 @@ function renderUsers() {
     name.textContent = user.username
     const info = document.createElement('small')
     const owned = userBots.filter(bot => bot.account === user.username)
-    info.textContent = `${stateOf(user)} · ${owned.length}/${user.botLimit} bots · ${expirationFormat.format(user.expiresAt)}`
+    info.textContent = `${stateOf(user)} · ${owned.length}/${user.botLimit} sockets · ${expirationFormat.format(user.expiresAt)}`
     const row = document.createElement('li')
     row.append(name, info, button)
     button.textContent = 'Editar'
@@ -733,7 +783,7 @@ function renderUsers() {
     remove.textContent = 'Eliminar'
     remove.setAttribute('aria-label', `Eliminar ${user.username}`)
     remove.addEventListener('click', async () => {
-      if (!confirm(`¿Eliminar a ${user.username}? Perderá el acceso y sus bots se detendrán. Sus perfiles seguirán disponibles para el administrador.`)) return
+      if (!confirm(`¿Eliminar a ${user.username}? Perderá el acceso y sus sockets se detendrán. Sus perfiles seguirán disponibles para el administrador.`)) return
       remove.disabled = true
       try {
         await request('/users', { action: 'delete', username: user.username })
@@ -749,7 +799,7 @@ function renderUsers() {
     })
     const details = document.createElement('details')
     const summary = document.createElement('summary')
-    summary.textContent = 'Ver bots'
+    summary.textContent = 'Ver sockets'
     details.append(summary)
     for (const bot of owned) {
       const link = document.createElement('button')
@@ -759,7 +809,7 @@ function renderUsers() {
       link.addEventListener('click', () => openBot(bot.id, 'user-status'))
       details.append(link)
     }
-    if (!owned.length) details.append('Este usuario aún no tiene bots.')
+    if (!owned.length) details.append('Este usuario aún no tiene sockets.')
     row.append(remove, details)
     $('user-list').append(row)
   }
@@ -819,12 +869,14 @@ document.addEventListener('keydown', event => {
     $('menu-toggle').focus()
   }
 })
-$('logout').addEventListener('click', showLogin)
+$('logout').addEventListener('click', () => showLogin(false))
+$('profile-logout').addEventListener('click', () => showLogin(false))
 for (const button of document.querySelectorAll('[data-view]')) {
   button.addEventListener('click', async () => {
     const id = button.dataset.view
     const version = ++selection
     if (id === 'editor-view') showProfile(null)
+    if (id === 'wizard-view') openWizard()
     showView(id)
     try {
       if (id === 'users-view') {
@@ -874,6 +926,7 @@ $('profile').addEventListener('submit', async event => {
   try {
     const next = await request(profile ? '/' + profile.id : '', {
       name: $('name').value, owner: $('owner').value, channel: $('channel').value, photo,
+      ...(isAdmin ? { plan: $('socket-plan').value } : {}),
       durationMinutes: $('duration').value === '' ? null : Number($('duration').value) * Number($('duration-unit').value)
     })
     if (version === selection) {
@@ -894,7 +947,7 @@ async function pairBot(resetSession = false) {
   status('pair-status', 'Iniciando la vinculación…')
   try {
     const next = await request('/' + profile.id + '/pair', {
-      phone: $('phone').value,
+      phone: $('phone').value, method: $('pair-method').value,
       joinClientGroup: $('join-client-group').checked,
       resetSession
     })
@@ -914,7 +967,7 @@ $('pair').addEventListener('submit', event => {
 })
 $('reset-session').addEventListener('click', () => {
   if (!$('pair').reportValidity()) return
-  if (window.confirm('¿Reemplazar la sesión de WhatsApp de este bot? Su perfil y su tiempo de conexión se conservarán.')) {
+  if (window.confirm('¿Reemplazar la sesión de WhatsApp de este socket? Su perfil y su tiempo de conexión se conservarán.')) {
     void pairBot(true)
   }
 })
@@ -948,7 +1001,7 @@ $('edit').addEventListener('click', async () => {
   $('edit').disabled = true
   try {
     if ($('profile-fields').disabled) {
-      if (!window.confirm('Para editar el perfil, el bot se detendrá. ¿Continuar?')) return
+      if (!window.confirm('Para editar el perfil, el socket se detendrá. ¿Continuar?')) return
       if (!await pauseBot()) return
     }
     $('name').focus()
@@ -965,7 +1018,7 @@ $('delete').addEventListener('click', async () => {
     if (version === selection) {
       ++selection
       showProfile(null)
-      status('profile-status', 'Bot eliminado.')
+      status('profile-status', 'Socket eliminado.')
     }
     await refreshList()
   } catch (error) {
@@ -1001,4 +1054,361 @@ $('copy').addEventListener('click', async () => {
 if (token) openPanel().catch(error => {
   showLogin()
   status('login-status', error.message, true)
+})
+
+function renderSocketFilters() {
+  const query = $('socket-search').value.trim().toLowerCase()
+  const digits = query.replace(/\D/g, '')
+  const filtered = currentSockets.filter(socket =>
+    !query || socket.name.toLowerCase().includes(query) ||
+      (/^[+\d ()-]+$/.test(query) && digits && [socket.phone, socket.owner].some(number => number?.includes(digits))))
+  const matches = (socket, filter) => filter === 'all' || socket.state === filter ||
+    (filter === 'offline' && socket.state === 'expired')
+  for (const filter of $('socket-filters').querySelectorAll('button')) {
+    filter.setAttribute('aria-pressed', String(filter.dataset.filter === socketFilter))
+    filter.querySelector('small').textContent = filtered.filter(socket => matches(socket, filter.dataset.filter)).length
+  }
+  $('socket-count').textContent = String(currentSockets.length)
+  $('socket-empty-message').textContent = currentSockets.length ? 'No hay sockets que coincidan con la búsqueda.' : 'Aún no tienes sockets registrados.'
+  $('socket-empty-action').hidden = currentSockets.length > 0
+  renderBotList('bots', 'bots-empty', filtered.filter(socket => matches(socket, socketFilter)), false)
+}
+
+$('socket-search').addEventListener('input', renderSocketFilters)
+$('socket-filters').addEventListener('click', event => {
+  const button = event.target.closest('[data-filter]')
+  if (!button) return
+  socketFilter = button.dataset.filter
+  renderSocketFilters()
+})
+$('refresh-sockets').addEventListener('click', async () => {
+  try { await refreshList(); status('bots-status', 'Sockets actualizados.') }
+  catch (error) { status('bots-status', error.message, true) }
+})
+
+async function refreshCommandCount() {
+  const session = token
+  try {
+    const commands = await request('/commands')
+    if (session === token) $('command-count').textContent = String(commands.length)
+  } catch {
+    if (session === token) $('command-count').textContent = '—'
+  }
+}
+$('refresh-network').addEventListener('click', () => {
+  refreshList().catch(error => status('active-status', error.message, true))
+  refreshCommandCount()
+})
+
+for (const button of document.querySelectorAll('[data-show-access]')) {
+  button.addEventListener('click', () => {
+    afterLogin = button.dataset.showAccess === 'shop' ? 'shop-view' : 'active-view'
+    $('landing').hidden = true
+    $('access').hidden = false
+    $('username').focus()
+    window.scrollTo(0, 0)
+  })
+}
+document.querySelector('.brand').addEventListener('click', event => {
+  event.preventDefault()
+  if (token && !$('dashboard').hidden) showView('active-view')
+  else showLogin(false)
+  window.scrollTo(0, 0)
+})
+function toggleTheme() {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
+  applyTheme(theme)
+  try { localStorage.setItem('princess-theme', theme) } catch {}
+}
+$('theme-toggle').addEventListener('click', toggleTheme)
+$('account-theme').addEventListener('click', toggleTheme)
+$('community-shortcut').addEventListener('click', () => {
+  showView('active-view')
+  $('community').scrollIntoView({ block: 'center' })
+})
+$('notifications').addEventListener('click', () => {
+  showView('active-view')
+  const notices = $('panel-notices')
+  if (notices.hidden) {
+    status('active-status', 'No tienes avisos pendientes.')
+    $('active-status').scrollIntoView({ block: 'center' })
+  } else notices.scrollIntoView({ block: 'center' })
+})
+
+const wizardTitles = ['Elige tu instancia', 'Elige tu servidor', 'Vinculación', 'Nombre del socket', 'Vincula tu socket']
+const wizardDescriptions = [
+  'Selecciona el tipo de instancia que deseas activar.', 'Selecciona la conexión y el servidor donde correrá tu socket.',
+  'Ingresa el número del socket y elige cómo vincularlo.', 'Ponle un nombre para identificar tu socket.',
+  'Ten listo el dispositivo donde utilizas WhatsApp.'
+]
+const wizardFields = [...document.querySelectorAll('[data-wizard-step]')]
+let wizardStep = 0
+let creatingSocket = false
+function wizardChoice(name) {
+  return new FormData($('wizard-form')).get(name)
+}
+function wizardNumber() {
+  return ($('wizard-country').value + $('wizard-phone').value).replace(/[^0-9]/g, '')
+}
+function showWizardStep(focus = true) {
+  wizardFields.forEach((fieldset, index) => {
+    fieldset.hidden = wizardStep !== index
+    fieldset.disabled = wizardStep !== index && index !== 0 && index !== 2
+  })
+  // Keep plan and pairing inputs readable between steps, but validate each step explicitly.
+  $('wizard-title').textContent = wizardTitles[wizardStep]
+  $('wizard-number').textContent = 'Paso ' + (wizardStep + 1)
+  $('wizard-description').textContent = wizardDescriptions[wizardStep]
+  $('wizard-back').hidden = wizardStep === 0
+  $('wizard-next').textContent = wizardStep === 4 ? '↗ Generar vinculación' : 'Continuar →'
+  $('wizard-review').textContent = `${$('wizard-name').value.trim()} · +${wizardNumber()} · ${wizardChoice('wizard-method') === 'qr' ? 'Código QR' : 'Código de vinculación'}`
+  $('wizard-progress').replaceChildren(...wizardTitles.map((title, index) => {
+    const step = document.createElement('li')
+    step.textContent = index < wizardStep ? '✓' : String(index + 1)
+    step.dataset.stepState = index < wizardStep ? 'done' : index === wizardStep ? 'current' : 'next'
+    step.setAttribute('aria-label', `Paso ${index + 1}: ${title}`)
+    if (index === wizardStep) step.setAttribute('aria-current', 'step')
+    return step
+  }))
+  if (focus) $('wizard-title').focus()
+}
+function openWizard() {
+  if (creatingSocket) return
+  $('wizard-form').reset()
+  $('wizard-plan-hint').hidden = isAdmin
+  $('wizard-form').querySelector('[name="wizard-plan"][value="premium"]').disabled = !isAdmin
+  wizardStep = 0
+  status('wizard-status')
+  showWizardStep(false)
+}
+$('wizard-form').noValidate = true
+$('wizard-back').addEventListener('click', () => {
+  if (!wizardStep || creatingSocket) return
+  wizardStep--
+  status('wizard-status')
+  showWizardStep()
+})
+$('wizard-form').addEventListener('submit', async event => {
+  event.preventDefault()
+  if (creatingSocket) return
+  const inputs = [...wizardFields[wizardStep].querySelectorAll('input:not(:disabled)')]
+  if (inputs.some(input => !input.reportValidity())) return
+  if (wizardStep === 2 && (!/^[0-9 ()-]+$/.test($('wizard-phone').value.trim()) || !/^[1-9]\d{9,14}$/.test(wizardNumber()))) {
+    return status('wizard-status', 'Indica un número válido con su código de país.', true)
+  }
+  if (wizardStep === 3 && (!$('wizard-name').value.trim() || /[;,\\]/.test($('wizard-name').value))) {
+    return status('wizard-status', 'Indica un nombre sin comas, barras invertidas ni punto y coma.', true)
+  }
+  status('wizard-status')
+  if (wizardStep < 4) {
+    wizardStep++
+    showWizardStep()
+    return
+  }
+  const version = selection
+  const number = wizardNumber()
+  let created
+  creatingSocket = true
+  $('wizard-next').disabled = true
+  $('wizard-back').disabled = true
+  try {
+    created = await request('', { name: $('wizard-name').value, owner: $('wizard-owner').value.trim() || number, plan: wizardChoice('wizard-plan') })
+    if (version !== selection) return
+    const paired = await request('/' + created.id + '/pair', { phone: number, method: wizardChoice('wizard-method') })
+    if (version === selection) {
+      showProfile(paired)
+      showView('editor-view')
+    }
+  } catch (error) {
+    if (version !== selection) return
+    if (created) {
+      showProfile(created)
+      $('phone').value = number
+      $('pair-method').value = wizardChoice('wizard-method')
+      showView('editor-view')
+      status('pair-status', error.message, true)
+    } else status('wizard-status', error.message, true)
+  } finally {
+    creatingSocket = false
+    $('wizard-next').disabled = false
+    $('wizard-back').disabled = false
+    if (created && token) refreshList().catch(() => {})
+  }
+})
+
+for (const option of $('shop-options').querySelectorAll('button')) {
+  option.addEventListener('click', () => {
+    for (const other of $('shop-options').querySelectorAll('button')) other.setAttribute('aria-pressed', String(option === other))
+    $('shop-old-price').textContent = '$' + option.dataset.base
+    $('shop-discount').textContent = '−' + option.dataset.discount + '%'
+    $('shop-price').textContent = '$' + option.dataset.price
+    $('shop-duration').textContent = '/ ' + option.dataset.durationLabel
+  })
+}
+for (const tab of document.querySelectorAll('[data-account-tab]')) {
+  tab.addEventListener('click', () => {
+    for (const other of document.querySelectorAll('[data-account-tab]')) {
+      if (other === tab) other.setAttribute('aria-current', 'page')
+      else other.removeAttribute('aria-current')
+    }
+    for (const pane of document.querySelectorAll('[data-account-pane]')) pane.hidden = pane.id !== 'account-' + tab.dataset.accountTab
+    $('account-title').textContent = tab.querySelector('span').firstChild.textContent
+    $('account-title').focus()
+  })
+}
+const avatarKey = () => 'princess-account-photo:' + (currentAccount?.username ?? 'admin')
+function renderAccountPhoto() {
+  let avatar
+  try { avatar = localStorage.getItem(avatarKey()) } catch {}
+  $('account-photo-preview').hidden = !avatar
+  $('account-initial').hidden = Boolean(avatar)
+  $('clear-account-photo').disabled = !avatar
+  if (avatar) $('account-photo-preview').src = avatar
+  else $('account-photo-preview').removeAttribute('src')
+}
+$('account-photo').addEventListener('change', () => {
+  const file = $('account-photo').files[0]
+  $('account-photo').value = ''
+  if (!file) return
+  if (file.size > 2_000_000 || !/^image\/(jpeg|png|webp)$/.test(file.type)) return status('account-status', 'Selecciona una imagen JPG, PNG o WebP de hasta 2 MB.', true)
+  const key = avatarKey()
+  const reader = new FileReader()
+  reader.addEventListener('load', () => {
+    if (key !== avatarKey() || !token) return
+    try { localStorage.setItem(key, reader.result); renderAccountPhoto(); status('account-status') }
+    catch { status('account-status', 'No se pudo guardar la foto en este navegador.', true) }
+  })
+  reader.readAsDataURL(file)
+})
+$('clear-account-photo').addEventListener('click', () => {
+  try { localStorage.removeItem(avatarKey()); renderAccountPhoto() } catch {}
+})
+
+const reportNames = { problem: 'Reporte de problema', suggestion: 'Sugerencia', premium: 'Solicitud de Premium' }
+let reportKind
+for (const reportButton of document.querySelectorAll('[data-report]')) {
+  reportButton.addEventListener('click', () => {
+    reportKind = reportButton.dataset.report
+    $('report-title').textContent = reportNames[reportKind]
+    $('report-message').value = reportKind === 'premium' ? 'Quiero consultar el plan de ' + $('shop-duration').textContent.slice(2) + '.' : ''
+    status('report-status')
+    $('report-dialog').showModal()
+    $('report-message').focus()
+  })
+}
+$('cancel-report').addEventListener('click', () => $('report-dialog').close())
+$('report-form').addEventListener('submit', async event => {
+  event.preventDefault()
+  const button = $('report-form').querySelector('[type="submit"]')
+  button.disabled = true
+  try {
+    await request('/reports', { kind: reportKind, message: $('report-message').value })
+    $('report-dialog').close()
+    if (!$('shop-view').hidden) showView('active-view')
+    $('reports').open = true
+    await refreshReports()
+    status('reports-status', 'Tu mensaje fue enviado.')
+  } catch (error) {
+    status($('report-dialog').open ? 'report-status' : 'reports-status', error.message, true)
+  } finally { button.disabled = false }
+})
+async function refreshReports() {
+  const reports = await request('/reports')
+  $('report-list').replaceChildren(...reports.map(report => {
+    const item = document.createElement('li')
+    const title = document.createElement('strong')
+    title.textContent = reportNames[report.kind] + (isAdmin ? ' · ' + report.author : '')
+    const message = document.createElement('p')
+    message.textContent = report.message
+    item.append(title, message)
+    return item
+  }))
+  if (!reports.length) status('reports-status', 'Aún no hay reportes.')
+}
+$('reports').addEventListener('toggle', () => {
+  if ($('reports').open && token) refreshReports().catch(error => status('reports-status', error.message, true))
+})
+
+const helpAnswers = {
+  vincular: 'Abre Sockets → Agregar socket y sigue los cinco pasos. En el teléfono, ve a Dispositivos vinculados para escanear el QR o introducir el código.',
+  premium: 'Premium conserva los comandos habituales de Princess y elimina el cupo del plan gratis. En Tienda puedes consultar duraciones y solicitar la activación.',
+  comandos: 'Escribe .menu en WhatsApp para ver los comandos de Princess. Un socket gratis tiene hasta 10 descargas por día. Algunos comandos requieren Premium.',
+  soporte: 'Entra al panel y abre Reportes y sugerencias para enviar un mensaje al administrador.'
+}
+function setHelp(open) {
+  $('help-panel').hidden = !open
+  $('help-toggle').setAttribute('aria-expanded', String(open))
+  $('help-toggle').textContent = open ? '×' : '✦'
+  if (open) $('help-input').focus()
+}
+function answerHelp(question, topic) {
+  const chat = $('help-messages')
+  const ask = document.createElement('p')
+  ask.className = 'chat-out'
+  ask.textContent = question
+  const reply = document.createElement('p')
+  reply.className = 'chat-in'
+  reply.textContent = helpAnswers[topic] || 'Prueba con una pregunta sobre vinculación, comandos, Premium o soporte.'
+  chat.append(ask, reply)
+  reply.scrollIntoView({ block: 'nearest' })
+}
+$('help-toggle').addEventListener('click', () => setHelp($('help-panel').hidden))
+$('help-close').addEventListener('click', () => { setHelp(false); $('help-toggle').focus() })
+$('help-clear').addEventListener('click', () => $('help-messages').replaceChildren())
+for (const button of document.querySelectorAll('[data-help]')) button.addEventListener('click', () => setHelp(true))
+for (const button of document.querySelectorAll('[data-question]')) {
+  button.addEventListener('click', () => answerHelp(button.textContent, button.dataset.question))
+}
+$('help-form').addEventListener('submit', event => {
+  event.preventDefault()
+  const question = $('help-input').value.trim()
+  if (!question) return
+  const words = searchWords(question).join(' ')
+  const topic = /vincul|codigo|\bqr\b/.test(words) ? 'vincular' : /premium|plan|pagar/.test(words) ? 'premium' :
+    /comando|descarg|sticker/.test(words) ? 'comandos' : /soporte|ayuda|reporte|ticket/.test(words) ? 'soporte' : ''
+  answerHelp(question, topic)
+  $('help-form').reset()
+})
+renderSocketFilters()
+
+$('account-settings').querySelector('.settings-grid').append(palette)
+$('account-photo-shortcut').addEventListener('click', event => {
+  event.preventDefault()
+  $('account-photo').click()
+})
+for (const button of document.querySelectorAll('[data-account-go]')) {
+  button.addEventListener('click', () => document.querySelector('[data-account-tab="' + button.dataset.accountGo + '"]').click())
+}
+let accountAction
+for (const [id, action] of [['change-password', 'password'], ['delete-account', 'delete']]) {
+  $(id).addEventListener('click', () => {
+    accountAction = action
+    $('account-form').reset()
+    const removing = action === 'delete'
+    $('account-dialog-title').textContent = removing ? 'Eliminar cuenta' : 'Cambiar contraseña'
+    $('account-dialog-description').textContent = removing
+      ? 'Perderás acceso al panel y tus sockets se detendrán. El administrador conservará sus perfiles.'
+      : 'Al guardar la nueva contraseña volverás a la pantalla de acceso.'
+    $('new-password-field').hidden = removing
+    $('new-password').required = !removing
+    $('submit-account-action').textContent = removing ? 'Eliminar cuenta' : 'Guardar contraseña'
+    status('account-dialog-status')
+    $('account-dialog').showModal()
+  })
+}
+$('cancel-account-action').addEventListener('click', () => $('account-dialog').close())
+$('account-form').addEventListener('submit', async event => {
+  event.preventDefault()
+  const button = $('submit-account-action')
+  button.disabled = true
+  try {
+    await request('/account', { action: accountAction, currentPassword: $('current-password').value, password: $('new-password').value })
+    $('account-dialog').close()
+    $('account-form').reset()
+    showLogin(accountAction === 'password')
+    if (accountAction === 'password') status('login-status', 'Contraseña actualizada.')
+  } catch (error) {
+    if (!token) $('account-dialog').close()
+    else status('account-dialog-status', error.message, true)
+  } finally { button.disabled = false }
 })
