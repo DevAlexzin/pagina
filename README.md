@@ -39,7 +39,7 @@ Ejecuta `npm test` para comprobar las reglas de planes. Con `PRINCESS_DIR=/ruta/
 
 El menú superior abre las secciones del panel y el canal oficial. Tickets usa los reportes existentes: cada cliente ve sus propias solicitudes, y el administrador puede verlas todas. El chat está disponible para cuentas activas. Conserva los últimos 100 mensajes en `DATA_DIR/community.json` y permite al administrador retirar mensajes.
 
-Al salir o cambiar de cuenta, el navegador puede recordar el nombre de usuario para volver a elegirlo. El selector no guarda contraseñas ni da acceso por sí solo. Las cuentas de cliente siguen siendo creadas por el administrador.
+Al salir o cambiar de cuenta, el navegador puede recordar el nombre de usuario para volver a elegirlo. El selector no guarda contraseñas ni da acceso por sí solo. El administrador puede seguir creando, suspendiendo y renovando cuentas de cliente desde el panel.
 
 ## Datos
 
@@ -60,6 +60,29 @@ En **Mis sockets** aparecen primero los conectados. Selecciona un socket para ed
 ## Render
 
 Usa Node.js 22, `npm run build:render` como **Build Command** y `npm start` como **Start Command**. La compilación instala y comprueba Princess2 y Baileys en `.princess2`, que es la ruta predeterminada del servicio en Render. Si ya definiste `PRINCESS_DIR`, debe apuntar a `.princess2`. Configura `PANEL_TOKEN` en **Environment**.
+
+## Registro, Turnstile y acceso externo
+
+Configura estas variables en el servicio de Node.js (Render en el despliegue habitual). Guarda los secretos únicamente en la configuración del servicio.
+
+| Variable | Valor |
+| --- | --- |
+| `PANEL_PUBLIC_ORIGIN` | Origen de la página a la que vuelve OAuth. Para el panel de Vercel, `https://pagina-public.vercel.app`. |
+| `PANEL_AUTH_ORIGIN` | Origen HTTPS del servidor Node.js. Para Render, `https://pagina-dmiv.onrender.com`. Si la variable falta, se usa `RENDER_EXTERNAL_URL` cuando existe. |
+| `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` | Claves de un widget de Cloudflare Turnstile. Autoriza los hostnames desde los que se abre el panel. |
+| `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` | Cliente OAuth web de Google. |
+| `GITHUB_CLIENT_ID` y `GITHUB_CLIENT_SECRET` | OAuth App de GitHub. |
+
+Registra estas URL de retorno exactas, sin barra final:
+
+- Google: `https://pagina-dmiv.onrender.com/api/bots/auth/callback/google`
+- GitHub: `https://pagina-dmiv.onrender.com/api/bots/auth/callback/github`
+
+Usa el origen de tu servidor si es distinto. Si el servidor restringe la salida HTTPS, permite `challenges.cloudflare.com`, `oauth2.googleapis.com`, `openidconnect.googleapis.com`, `github.com` y `api.github.com`. El navegador necesita llegar también a `accounts.google.com` y `github.com` para autorizar el acceso.
+
+El registro público requiere Turnstile. Las altas por usuario y contraseña o por proveedor obtienen un plan inicial de **1 socket gratis durante 30 días**. Google y GitHub crean cuentas independientes y usan el identificador del proveedor. Un correo o nombre coincidente no vincula una cuenta existente. El administrador puede atender solicitudes de acceso y gestionar los planes.
+
+La cuenta `admin` conserva `PANEL_TOKEN`. La credencial válida sigue funcionando aunque Turnstile esté desactivado o no cargue. Los clientes existentes mantienen el acceso por contraseña y completan Turnstile cuando está configurado.
 
 ## Accesos para clientes
 

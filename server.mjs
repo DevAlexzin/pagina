@@ -4,7 +4,8 @@ import { fork } from 'node:child_process'
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { openAccounts } from './accounts.mjs'
+import { freeSocketLimit, freeTrialDays, openAccounts } from './accounts.mjs'
+import { createPublicAuth } from './public-auth.mjs'
 import { listCommands, prepareRuntime } from './runtime.mjs'
 import { socketPlan } from './socket-plan.mjs'
 import { openPremiumTokens } from './premium-tokens.mjs'
@@ -33,6 +34,7 @@ function fault(status, message) {
 }
 
 const accounts = await openAccounts(data, secret, fault)
+const publicAuth = createPublicAuth(process.env, { accounts, fault })
 const premiumTokens = await openPremiumTokens(data, fault)
 
 function phone(value) {
@@ -363,12 +365,31 @@ function validateCommandStyles(commandStyles) {
 }
 
 async function api(req, res, path) {
+  if (req.method === 'GET' && path === '/api/bots/auth/config') {
+    return json(res, 200, { ...publicAuth.config, freeTrialDays, freeSocketLimit })
+  }
+  if (req.method === 'POST' && path === '/api/bots/auth/register') {
+    return json(res, 201, { token: await publicAuth.register(await readBody(req)) })
+  }
+  if (req.method === 'POST' && path === '/api/bots/auth/start') {
+    return json(res, 200, { url: await publicAuth.start(await readBody(req)) })
+  }
+  if (req.method === 'POST' && path === '/api/bots/auth/exchange') {
+    return json(res, 200, { token: await publicAuth.exchange(await readBody(req)) })
+  }
+  const callback = /^\/api\/bots\/auth\/callback\/(google|github)$/.exec(path)
+  if (req.method === 'GET' && callback) {
+    const url = await publicAuth.callback(callback[1], new URLSearchParams(req.url.split('?').slice(1).join('?')))
+    res.writeHead(303, { Location: url, 'Cache-Control': 'no-store' })
+    return res.end()
+  }
   if (req.method === 'POST' && path === '/api/bots/login') {
     const body = await readBody(req)
     if (typeof body.username === 'string' && body.username.trim().toLowerCase() === 'admin' &&
         typeof body.password === 'string' && timingSafeEqual(digest('Bearer ' + body.password), secret)) {
       return json(res, 200, { admin: true })
     }
+    await publicAuth.verifyCaptcha(body.captcha, 'login')
     return json(res, 200, { token: await accounts.login(body) })
   }
   const authorization = req.headers.authorization || ''
@@ -669,12 +690,12 @@ const assets = {
 }
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')
-  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
   res.setHeader('Referrer-Policy', 'no-referrer')
   const path = req.url.split('?')[0]
   if (path.startsWith('/api/')) {
     res.setHeader('Vary', 'Origin')
-    const allowed = req.headers.origin === 'https://pagina-public.vercel.app'
+    const allowed = Boolean(req.headers.origin) && [publicAuth.frontend, 'https://pagina-public.vercel.app'].includes(req.headers.origin)
     if (allowed) res.setHeader('Access-Control-Allow-Origin', req.headers.origin)
     if (req.method === 'OPTIONS') {
       if (!allowed) return json(res, 403, { error: 'Origen no autorizado.' })

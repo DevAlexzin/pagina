@@ -1,10 +1,14 @@
-import { createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
 const derive = promisify(scrypt)
 const day = 86_400_000
+export const freeTrialDays = 30
+export const freeSocketLimit = 1
+export const validIdentity = value => value && ['google', 'github'].includes(value.provider) &&
+  typeof value.subject === 'string' && /^\d{1,64}$/.test(value.subject)
 const usernamePattern = /^[a-z0-9][a-z0-9_.-]{2,31}$/
 const salt = randomBytes(16).toString('hex')
 
@@ -29,11 +33,50 @@ export async function openAccounts(data, secret, fault) {
   }
   function summary(account) {
     const { username, expiresAt, botLimit, suspended } = account
-    return { username, expiresAt, botLimit, suspended }
+    return { username, expiresAt, botLimit, suspended, hasPassword: Boolean(account.hash), provider: account.oauth?.provider ?? null }
   }
   function bounded(value, maximum, label) {
     if (!Number.isInteger(value) || value < 1 || value > maximum) throw fault(400, label)
     return value
+  }
+  async function persist(account) {
+    const next = new Map(accounts)
+    const { username, oauth } = account
+    next.set(username, account.deleted ? { username, deleted: true, ...(oauth && { oauth }) } : account)
+    await writeFile(file + '.tmp', JSON.stringify([...next.values()]), { mode: 0o600 })
+    await rename(file + '.tmp', file)
+    accounts = next
+  }
+  function session(account) {
+    if (!active(account)) throw fault(403, account?.deleted || account?.suspended
+      ? 'Tu acceso está suspendido. Contacta al administrador.'
+      : 'Tu acceso venció. Contacta al administrador.')
+    const payload = Buffer.from(JSON.stringify([account.username, account.version, Math.min(account.expiresAt, Date.now() + 12 * 3_600_000)])).toString('base64url')
+    return payload + '.' + sign(payload)
+  }
+  async function register(username, password) {
+    const account = await update(username, { action: 'create', password, days: freeTrialDays, botLimit: freeSocketLimit })
+    return session(accounts.get(account.username))
+  }
+  async function socialLogin(identity) {
+    if (!validIdentity(identity)) throw fault(502, 'El proveedor no confirmó tu identidad.')
+    const { provider, subject } = identity
+    const find = () => [...accounts.values()].find(account => account.oauth?.provider === provider && account.oauth.subject === subject)
+    const existing = find()
+    if (existing) return session(existing)
+    if (writing) throw fault(409, 'Hay otro cambio de usuarios en curso. Intenta de nuevo.')
+    writing = true
+    try {
+      const suffix = createHash('sha256').update(provider + ':' + subject).digest('hex').slice(0, 18)
+      let username = provider + '_' + suffix
+      while (accounts.has(username)) username = provider + '_' + randomBytes(9).toString('hex')
+      const account = {
+        username, oauth: { provider, subject }, suspended: false, version: randomBytes(16).toString('hex'),
+        botLimit: freeSocketLimit, expiresAt: Date.now() + freeTrialDays * day
+      }
+      await persist(account)
+      return session(account)
+    } finally { writing = false }
   }
   async function update(username, body) {
     username = normalize(username)
@@ -74,11 +117,7 @@ export async function openAccounts(data, secret, fault) {
           break
         default: throw fault(400, 'Acción desconocida.')
       }
-      const next = new Map(accounts)
-      next.set(username, account.deleted ? { username, deleted: true } : account)
-      await writeFile(file + '.tmp', JSON.stringify([...next.values()]), { mode: 0o600 })
-      await rename(file + '.tmp', file)
-      accounts = next
+      await persist(account)
       return summary(account)
     } finally { writing = false }
   }
@@ -101,13 +140,13 @@ export async function openAccounts(data, secret, fault) {
     let hash
     pending++
     try { hash = await derive(body.password, account?.salt || salt, 64) } finally { pending-- }
-    if (!account || account.deleted || !timingSafeEqual(hash, Buffer.from(account.hash, 'hex')) || accounts.get(username) !== account) {
+    if (!account?.hash || account.deleted || !timingSafeEqual(hash, Buffer.from(account.hash, 'hex')) || accounts.get(username) !== account) {
       throw fault(401, 'Usuario o contraseña incorrectos.')
     }
     if (!active(account)) throw fault(401, account.suspended ? 'Tu acceso está suspendido.' : 'Tu acceso venció. Contacta al administrador.')
+    if (!active(account)) throw fault(401, account.suspended ? 'Tu acceso está suspendido.' : 'Tu acceso venció. Contacta al administrador.')
     attempts.delete(username)
-    const payload = Buffer.from(JSON.stringify([username, account.version, Math.min(account.expiresAt, now + 12 * 3_600_000)])).toString('base64url')
-    return payload + '.' + sign(payload)
+    return session(account)
   }
   function authenticate(token) {
     const [payload, signature, extra] = token.split('.')
@@ -130,7 +169,7 @@ export async function openAccounts(data, secret, fault) {
     return update(username, { action: body.action, password: body.password })
   }
   return {
-    login, authenticate, update, updateSelf,
+    login, authenticate, update, updateSelf, register, socialLogin,
     list: () => [...accounts.values()].filter(account => !account.deleted).map(summary),
     canRun: username => !username || active(accounts.get(username))
   }

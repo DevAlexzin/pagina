@@ -302,6 +302,8 @@ function showLogin(showAccess = true) {
   else {
     $('saved-access').hidden = true
     $('access').hidden = true
+    $('registration').hidden = true
+    removeCaptcha()
     $('landing').hidden = false
     document.body.removeAttribute('data-auth-screen')
   }
@@ -749,8 +751,11 @@ function renderAccountSummary() {
   $('hero-account').textContent = '@' + username
   $('account-initial').textContent = initial
   $('account-type').textContent = isAdmin ? 'Administrador' : 'Cliente'
-  $('change-password').disabled = isAdmin
-  $('delete-account').hidden = isAdmin
+  const socialOnly = account?.hasPassword === false
+  $('change-password').disabled = isAdmin || socialOnly
+  $('delete-account').hidden = isAdmin || socialOnly
+  $('social-account-note').hidden = !socialOnly
+  $('social-account-note').textContent = socialOnly ? 'Accedes con ' + (account.provider === 'google' ? 'Google' : 'GitHub') + '. El administrador puede ayudarte a gestionar el acceso.' : ''
   const premium = currentSockets.filter(socket => socket.plan === 'premium').length
   $('account-plans').textContent = premium ? `${premium} de ${botCount} sockets tienen acceso Premium.` : 'Aún no tienes sockets con acceso Premium.'
   renderAccountPhoto()
@@ -778,6 +783,8 @@ async function openPanel() {
   showProfile(null)
   $('access').hidden = true
   $('saved-access').hidden = true
+  $('registration').hidden = true
+  removeCaptcha()
   document.body.removeAttribute('data-auth-screen')
   $('landing').hidden = true
   $('public-nav').hidden = true
@@ -807,10 +814,9 @@ $('login').addEventListener('submit', async event => {
   $('render-access').hidden = true
   status('login-status', 'Esperando al servidor. Si estaba inactivo, puede tardar alrededor de un minuto.')
   try {
-    const session = await request('/login', { username, password })
-    token = session.admin ? password : session.token
-    await openPanel()
-    sessionStorage.setItem('princess-panel-key', token)
+    const captcha = username.toLowerCase() === 'admin' ? undefined : await captchaResponse('login')
+    const session = await request('/login', { username, password, captcha })
+    await startPanelSession(session, password)
     if (remember) rememberAccount(currentAccount?.username ?? 'admin')
     $('login').reset()
     resetPasswordVisibility()
@@ -818,6 +824,7 @@ $('login').addEventListener('submit', async event => {
   } catch (error) {
     status('login-status', error.message, true)
     $('render-access').hidden = !apiOrigin || !/servidor|HTTP/.test(error.message)
+    resetCaptcha()
   } finally {
     button.disabled = false
     button.textContent = 'Iniciar sesión'
@@ -1170,11 +1177,6 @@ $('copy').addEventListener('click', async () => {
     await navigator.clipboard.writeText($('code').textContent.replace('-', ''))
     status('pair-status', 'Código copiado.')
   } catch { status('pair-status', 'Puedes seleccionar y copiar el código manualmente.', true) }
-})
-
-if (token) openPanel().catch(error => {
-  showLogin()
-  status('login-status', error.message, true)
 })
 
 function renderSocketFilters() {
@@ -1826,13 +1828,23 @@ function setAuthScreen(screen, username) {
   const picker = screen === 'saved' && accounts.length > 0
   closeErrorToast()
   $('landing').hidden = true
-  $('access').hidden = picker
+  const registration = screen === 'register'
+  $('access').hidden = picker || registration
+  $('registration').hidden = !registration
   $('saved-access').hidden = !picker
   $('saved-access-back').hidden = accounts.length === 0
   document.body.setAttribute('data-auth-screen', '')
   $('token').value = ''
   resetPasswordVisibility()
   status('login-status')
+  if (picker) removeCaptcha()
+  else prepareAuthScreen(registration ? 'register' : 'login')
+  if (registration) {
+    $('register-form').reset()
+    status('register-status')
+    $('register-username').focus()
+    return
+  }
   if (!picker) {
     if (username !== undefined) $('username').value = username
     $(username ? 'token' : 'username').focus()
@@ -1880,11 +1892,8 @@ for (const button of document.querySelectorAll('[data-terms]')) {
 }
 for (const button of document.querySelectorAll('[data-access-help]')) {
   button.addEventListener('click', () => {
-    const password = button.dataset.accessHelp === 'password'
-    $('access-help-title').textContent = password ? 'Recuperar acceso' : 'Solicitar una cuenta'
-    $('access-help-message').textContent = password
-      ? 'Pide al administrador que restablezca tu contraseña. Si tienes una cuenta de cliente, indícale tu nombre de usuario.'
-      : 'El administrador crea las cuentas de Princess. Consulta en el canal oficial cómo solicitar acceso.'
+    $('access-help-title').textContent = 'Recuperar acceso'
+    $('access-help-message').textContent = 'Pide al administrador que restablezca tu contraseña. Si tienes una cuenta de cliente, indícale tu nombre de usuario.'
     $('access-help-dialog').showModal()
   })
 }
@@ -1945,3 +1954,204 @@ $('community-form').addEventListener('submit', async event => {
   } catch (error) { status('chat-status', error.message, true) }
   finally { button.disabled = false }
 })
+
+let authConfig
+let authConfigRequest
+let captchaScript
+let captchaWidget
+let captchaAction
+let captchaToken = ''
+let oauthStarting = false
+const oauthButtons = [...document.querySelectorAll('[data-oauth]')]
+
+function loadAuthConfig() {
+  authConfigRequest ??= request('/auth/config').then(config => {
+    authConfig = config
+    renderOAuthButtons()
+    return config
+  }).catch(error => {
+    authConfigRequest = undefined
+    throw error
+  })
+  return authConfigRequest
+}
+
+function renderOAuthButtons() {
+  const available = authConfig?.providers ?? []
+  for (const button of oauthButtons) button.disabled = oauthStarting || !available.includes(button.dataset.oauth)
+  $('auth-providers-status').hidden = available.length === oauthButtons.length
+  $('auth-providers-status').textContent = available.length
+    ? 'Uno de los proveedores aún no está configurado.'
+    : 'El acceso con Google y GitHub aún no está habilitado.'
+}
+
+function loadCaptchaScript() {
+  if (window.turnstile) return Promise.resolve(window.turnstile)
+  captchaScript ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+    script.async = true
+    script.addEventListener('load', () => resolve(window.turnstile), { once: true })
+    script.addEventListener('error', () => {
+      script.remove()
+      reject(new Error('No se pudo cargar la verificación de seguridad.'))
+    }, { once: true })
+    document.head.append(script)
+  }).then(api => {
+    if (!api) throw new Error('La verificación de seguridad no está disponible.')
+    return api
+  }).catch(error => {
+    captchaScript = undefined
+    throw error
+  })
+  return captchaScript
+}
+
+function removeCaptcha() {
+  if (captchaWidget !== undefined) window.turnstile?.remove(captchaWidget)
+  captchaWidget = undefined
+  captchaAction = undefined
+  captchaToken = ''
+  $('login-captcha').hidden = true
+  $('register-captcha').hidden = true
+}
+
+function resetCaptcha() {
+  captchaToken = ''
+  if (captchaWidget !== undefined) window.turnstile?.reset(captchaWidget)
+}
+
+function authScreenShowing(action) {
+  return !$(action === 'register' ? 'registration' : 'access').hidden
+}
+
+async function mountCaptcha(action, sitekey) {
+  if (captchaAction === action && captchaWidget !== undefined) return
+  const api = await loadCaptchaScript()
+  if (!authScreenShowing(action) || (captchaAction === action && captchaWidget !== undefined)) return
+  removeCaptcha()
+  captchaAction = action
+  const container = $(action + '-captcha')
+  container.hidden = false
+  captchaWidget = api.render(container, {
+    sitekey, action, language: 'es', theme: document.documentElement.dataset.theme,
+    size: innerWidth < 360 ? 'compact' : 'flexible',
+    callback: value => { if (captchaAction === action) captchaToken = value },
+    'expired-callback': () => { if (captchaAction === action) captchaToken = '' },
+    'error-callback': () => { if (captchaAction === action) captchaToken = ''; return true }
+  })
+}
+
+async function prepareAuthScreen(action) {
+  const output = action === 'register' ? 'register-status' : 'login-status'
+  try {
+    const config = await loadAuthConfig()
+    if (!authScreenShowing(action)) return
+    if (action === 'register') {
+      $('register-submit').disabled = !config.registration
+      $('registration-plan').textContent = `Plan Gratis con ${config.freeSocketLimit} socket durante ${config.freeTrialDays} días.`
+      if (!config.registration) status(output, 'El registro público se habilitará cuando esté configurada la verificación de seguridad.')
+    }
+    if (config.captchaSiteKey) await mountCaptcha(action, config.captchaSiteKey)
+  } catch (error) {
+    if (authScreenShowing(action)) status(output, error.message, true)
+  }
+}
+
+async function captchaResponse(action) {
+  const config = await loadAuthConfig()
+  if (!config.captchaSiteKey) return undefined
+  if (captchaAction !== action || captchaWidget === undefined) await mountCaptcha(action, config.captchaSiteKey)
+  if (!captchaToken) throw new Error('Completa la verificación de seguridad para continuar.')
+  return captchaToken
+}
+
+async function startPanelSession(session, password) {
+  token = session.admin ? password : session.token
+  try {
+    await openPanel()
+    sessionStorage.setItem('princess-panel-key', token)
+  } catch (error) {
+    token = ''
+    throw error
+  }
+}
+
+$('open-registration').addEventListener('click', () => setAuthScreen('register'))
+$('registration-back').addEventListener('click', () => setAuthScreen('login', ''))
+$('register-form').addEventListener('submit', async event => {
+  event.preventDefault()
+  if ($('register-password').value !== $('register-confirm').value) {
+    $('register-confirm').focus()
+    return status('register-status', 'Las contraseñas no coinciden.', true)
+  }
+  const button = $('register-submit')
+  button.disabled = true
+  try {
+    const captcha = await captchaResponse('register')
+    const session = await request('/auth/register', {
+      username: $('register-username').value, password: $('register-password').value,
+      acceptTerms: $('register-terms').checked, captcha
+    })
+    await startPanelSession(session)
+    $('register-form').reset()
+    status('register-status')
+  } catch (error) {
+    status('register-status', error.message, true)
+    resetCaptcha()
+  } finally { button.disabled = false }
+})
+
+const oauthStorage = 'princess-oauth-verifier'
+function base64Url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+}
+for (const button of oauthButtons) button.addEventListener('click', async () => {
+  if (oauthStarting) return
+  oauthStarting = true
+  renderOAuthButtons()
+  try {
+    const captcha = await captchaResponse('login')
+    const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)))
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
+    const { url } = await request('/auth/start', { provider: button.dataset.oauth, challenge: base64Url(new Uint8Array(digest)), captcha })
+    sessionStorage.setItem(oauthStorage, JSON.stringify({ verifier, afterLogin }))
+    window.location.assign(url)
+  } catch (error) {
+    status('login-status', error.message, true)
+    resetCaptcha()
+    oauthStarting = false
+    renderOAuthButtons()
+  }
+})
+
+async function resumeAccess() {
+  const fragment = new URLSearchParams(location.hash.slice(1))
+  if (fragment.has('oauth_exchange') || fragment.has('oauth_error')) {
+    history.replaceState(null, '', location.pathname + location.search)
+    const saved = sessionStorage.getItem(oauthStorage)
+    sessionStorage.removeItem(oauthStorage)
+    setAuthScreen('login')
+    const errors = {
+      cancelled: 'Cancelaste el acceso con el proveedor.',
+      expired: 'El acceso venció. Vuelve a iniciarlo.',
+      failed: 'El proveedor no pudo confirmar tu cuenta.',
+      unavailable: 'El acceso externo no está disponible en este momento.'
+    }
+    try {
+      if (fragment.has('oauth_error')) throw new Error(errors[fragment.get('oauth_error')] ?? 'No se pudo iniciar sesión.')
+      const original = saved ? JSON.parse(saved) : null
+      if (!original?.verifier) throw new Error('Vuelve a iniciar sesión desde esta pestaña.')
+      afterLogin = original.afterLogin === 'shop-view' ? 'shop-view' : 'active-view'
+      const session = await request('/auth/exchange', { code: fragment.get('oauth_exchange'), verifier: original.verifier })
+      await startPanelSession(session)
+    } catch (error) { status('login-status', error.message, true) }
+  } else if (token) {
+    try { await openPanel() }
+    catch (error) {
+      showLogin()
+      status('login-status', error.message, true)
+    }
+  }
+}
+void resumeAccess()

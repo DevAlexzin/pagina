@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#10101a">
   <title>Panel Princess</title>
-  <link rel="stylesheet" href="/styles.css?v=13">
-  <script type="module" src="/app.js?v=13"></script>
+  <link rel="stylesheet" href="/styles.css?v=14">
+  <script type="module" src="/app.js?v=14"></script>
 </head>
 <body>
   <header class="topbar">
@@ -141,12 +141,35 @@
         <label class="auth-input"><span class="icon icon-user" aria-hidden="true"></span><input id="username" aria-label="Usuario" placeholder="Usuario" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32"></label>
         <div class="auth-input"><span class="icon icon-lock" aria-hidden="true"></span><input id="token" type="password" aria-label="Contraseña" placeholder="Contraseña" required autocomplete="current-password"><button type="button" class="auth-peek" id="password-peek" aria-label="Mostrar contraseña" aria-pressed="false"><span class="icon icon-eye" aria-hidden="true"></span></button></div>
         <label class="checkbox-row auth-remember"><input id="remember-user" type="checkbox"> Recordar mi usuario</label>
+        <div id="login-captcha" class="auth-captcha" hidden></div>
         <button class="white-button auth-submit" id="login-submit">Iniciar sesión</button>
         <p class="status" id="login-status" aria-live="polite"></p>
         <a class="render-access" id="render-access" href="https://pagina-dmiv.onrender.com" hidden>Abrir el panel directo en Render</a>
       </form>
       <p class="auth-terms">Consulta los <button class="link-button" type="button" data-terms>Términos y condiciones</button>.</p>
-      <div class="auth-support"><button class="link-button" type="button" data-access-help="password">¿Olvidaste tu contraseña?</button><button class="link-button" type="button" data-access-help="register">Solicitar una cuenta</button></div>
+      <div class="auth-support"><button class="link-button" type="button" data-access-help="password">¿Olvidaste tu contraseña?</button></div>
+      <div class="auth-divider"><span>o continuar con</span></div>
+      <div class="auth-providers">
+        <button class="secondary" type="button" data-oauth="google" disabled><span class="auth-google" aria-hidden="true">G</span>Google</button>
+        <button class="secondary" type="button" data-oauth="github" disabled>GitHub</button>
+      </div>
+      <p id="auth-providers-status" class="auth-provider-note" role="status" hidden></p>
+      <p class="auth-registration">¿No tienes cuenta? <button class="link-button" type="button" id="open-registration">Regístrate</button></p>
+    </section>
+    <section class="auth-card card" id="registration" hidden aria-labelledby="registration-title">
+      <button class="round-action auth-theme" type="button" data-toggle-theme aria-label="Cambiar tema"><span class="icon icon-moon" aria-hidden="true"></span></button>
+      <img class="auth-avatar" src="/princess-avatar.png" alt="">
+      <h1 id="registration-title">Crea tu cuenta</h1><p id="registration-plan">Empieza con el plan Gratis.</p>
+      <form id="register-form">
+        <label class="auth-input"><span class="icon icon-user" aria-hidden="true"></span><input id="register-username" aria-label="Nombre de usuario" placeholder="Nombre de usuario" required autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{2,31}"></label>
+        <label class="auth-input"><span class="icon icon-lock" aria-hidden="true"></span><input id="register-password" type="password" aria-label="Contraseña nueva" placeholder="Contraseña (mínimo 10 caracteres)" required minlength="10" maxlength="128" autocomplete="new-password"></label>
+        <label class="auth-input"><span class="icon icon-lock" aria-hidden="true"></span><input id="register-confirm" type="password" aria-label="Confirmar contraseña" placeholder="Confirmar contraseña" required minlength="10" maxlength="128" autocomplete="new-password"></label>
+        <div class="auth-register-terms"><label class="checkbox-row"><input id="register-terms" type="checkbox" required> Acepto los términos de uso</label><button class="link-button" type="button" data-terms>Leer términos</button></div>
+        <div id="register-captcha" class="auth-captcha" hidden></div>
+        <button id="register-submit" class="white-button auth-submit" disabled>Crear cuenta</button>
+        <p id="register-status" class="status" role="status"></p>
+      </form>
+      <button class="link-button" type="button" id="registration-back">Volver al inicio de sesión</button>
     </section>
     <div id="dashboard" hidden>
       <ul class="panel-notices" id="panel-notices" aria-label="Avisos de vencimiento" hidden></ul>
@@ -350,7 +373,7 @@
               <div class="card settings-networks"><h2>Redes vinculadas</h2><p>Tu cuenta usa las credenciales de Princess.</p><div>GitHub <small>Sin conexión</small></div><div>Google <small>Sin conexión</small></div></div>
             </div>
             <div id="account-invoices" data-account-pane hidden class="card"><span class="eyebrow">▤ Mis facturas</span><p class="list-empty">Aún no tienes facturas en Princess.</p></div>
-            <div id="account-session" data-account-pane hidden class="card"><h2>Tu sesión en este navegador</h2><p>Sal del panel o administra el acceso de tu cuenta.</p>
+            <div id="account-session" data-account-pane hidden class="card"><h2>Tu sesión en este navegador</h2><p id="social-account-note" hidden></p><p>Sal del panel o administra el acceso de tu cuenta.</p>
               <div class="row-actions"><button type="button" id="profile-logout" class="secondary">Cerrar sesión</button><button type="button" id="delete-account" class="secondary danger">Eliminar cuenta</button></div>
             </div>
             <p class="status" id="account-status" role="status"></p>

@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
+import { validIdentity } from '../accounts.mjs'
 
 const [backupPath, destinationPath] = process.argv.slice(2)
 if (!backupPath || !destinationPath) {
@@ -14,20 +15,32 @@ if (backup?.version !== 1 || !Array.isArray(backup.accounts) || !Array.isArray(b
 }
 
 const users = new Set()
+const identities = new Set()
 const accounts = backup.accounts.map(account => {
   if (typeof account?.username !== 'string' || !/^[a-z0-9][a-z0-9_.-]{2,31}$/.test(account.username) ||
       account.username === 'admin' || users.has(account.username)) {
     throw new Error('El respaldo contiene un usuario inválido o duplicado.')
   }
   users.add(account.username)
-  if (account.deleted === true) return { username: account.username, deleted: true }
+  let identity = {}
+  if (account.oauth !== undefined) {
+    if (!validIdentity(account.oauth)) throw new Error('El respaldo contiene una identidad externa inválida.')
+    const { provider, subject } = account.oauth
+    const id = provider + ':' + subject
+    if (identities.has(id)) throw new Error('El respaldo contiene una identidad externa duplicada.')
+    identities.add(id)
+    identity = { oauth: { provider, subject } }
+  }
+  if (account.deleted === true) return { username: account.username, deleted: true, ...identity }
   const { username, salt, hash, botLimit, expiresAt, suspended } = account
-  if (typeof salt !== 'string' || !/^[a-f0-9]{32}$/.test(salt) || typeof hash !== 'string' || !/^[a-f0-9]{128}$/.test(hash) ||
+  const password = typeof salt === 'string' && /^[a-f0-9]{32}$/.test(salt) &&
+    typeof hash === 'string' && /^[a-f0-9]{128}$/.test(hash)
+  if ((!password && (!identity.oauth || salt !== undefined || hash !== undefined)) ||
       !Number.isSafeInteger(expiresAt) || expiresAt <= 0 || !Number.isInteger(botLimit) || botLimit < 1 || botLimit > 100 ||
       typeof suspended !== 'boolean') {
     throw new Error('El respaldo contiene un plan o una credencial inválida.')
   }
-  return { username, salt, hash, botLimit, expiresAt, suspended, version: randomBytes(16).toString('hex') }
+  return { username, ...identity, ...(password && { salt, hash }), botLimit, expiresAt, suspended, version: randomBytes(16).toString('hex') }
 })
 
 const ids = new Set()

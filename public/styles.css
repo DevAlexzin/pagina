@@ -1110,3 +1110,14 @@ body[data-auth-screen] main { min-height: 100dvh; display: grid; justify-items: 
 .community-messages li small { margin-inline-start: .6rem; color: var(--muted); }
 .community-messages li p { margin-bottom: 0; white-space: pre-wrap; }
 .terms-copy h2 { margin-top: 1rem; font-size: 1.18rem; }
+
+.auth-captcha { display: grid; justify-items: center; margin: .9rem 0 1.2rem; }
+.auth-divider { display: flex; gap: .9rem; align-items: center; color: var(--muted); font-size: .85rem; margin: 1.1rem 0; }
+.auth-divider::before, .auth-divider::after { content: ''; height: 1px; background: var(--edge); flex: 1; }
+.auth-providers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.auth-google { color: #4285f4; font-weight: 850; }
+.auth-card .auth-provider-note { font-size: .78rem; margin: .65rem 0 0; }
+.auth-card .auth-registration { margin: .9rem 0 0; font-size: .86rem; }
+.auth-registration button { padding-inline: .2rem; }
+.auth-register-terms { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .35rem; padding-block: .6rem; text-align: start; }
+.auth-register-terms .checkbox-row { margin: 0; }
