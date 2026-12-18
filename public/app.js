@@ -1,3 +1,5 @@
+import { catalog, formatPrice } from './catalog.js?v=1'
+
 const $ = id => document.getElementById(id)
 const apiOrigin = location.origin === 'https://pagina-public.vercel.app'
   ? 'https://pagina-dmiv.onrender.com'
@@ -903,8 +905,12 @@ async function openPanel() {
   $('menu-toggle').hidden = false
   $('session-button').hidden = true
   $('dashboard').hidden = false
-  showView(afterLogin)
-  if (afterLogin === 'shop-view') refreshSales().catch(error => status('sales-status', error.message, true))
+  const pendingOffer = sessionStorage.getItem('princess-checkout')
+  sessionStorage.removeItem('princess-checkout')
+  const destination = pendingOffer && Object.hasOwn(catalog, pendingOffer) ? 'shop-view' : afterLogin
+  showView(destination)
+  if (destination === 'shop-view') refreshSales().catch(error => status('sales-status', error.message, true))
+  if (pendingOffer && Object.hasOwn(catalog, pendingOffer)) openCheckout(pendingOffer, true)
   afterLogin = 'active-view'
   refreshCommandCount()
 }
@@ -1695,6 +1701,94 @@ for (const option of $('shop-options').querySelectorAll('button')) {
     $('shop-duration').textContent = '/ ' + option.dataset.durationLabel
   })
 }
+
+let checkoutOrderId
+function renderCheckout() {
+  const offer = catalog[$('checkout-plan').value]
+  $('checkout-product').textContent = offer.name
+  $('checkout-period').textContent = offer.period
+  $('checkout-total').textContent = formatPrice(offer.cents)
+}
+
+function openCheckout(key, payment = false) {
+  const selected = catalog[key]
+  const options = Object.entries(catalog).filter(([, offer]) => offer.kind === selected.kind)
+  $('checkout-options').hidden = options.length === 1 || payment
+  $('checkout-plan').replaceChildren(...options.map(([id, offer]) => new Option(`${offer.period} · ${formatPrice(offer.cents)}`, id)))
+  $('checkout-plan').value = key
+  $('checkout-close').disabled = false
+  $('checkout-continue').hidden = false
+  $('checkout-continue').disabled = false
+  $('checkout-title').textContent = payment ? 'Pago del pedido' : 'Tu carrito'
+  $('checkout-payment').hidden = !payment
+  $('checkout-email-field').hidden = !payment
+  $('checkout-email').disabled = !payment
+  $('checkout-email').required = payment
+  $('checkout-email').value = ''
+  $('checkout-terms-field').hidden = !payment
+  $('checkout-terms').disabled = !payment
+  $('checkout-terms').required = payment
+  $('checkout-terms').checked = false
+  $('checkout-continue').textContent = payment ? 'Solicitar instrucciones de pago' : 'Continuar al pago'
+  status('checkout-status')
+  checkoutOrderId = null
+  renderCheckout()
+  if (!$('checkout-dialog').open) $('checkout-dialog').showModal()
+}
+
+for (const button of document.querySelectorAll('[data-buy-plan]')) {
+  button.addEventListener('click', () => {
+    const key = button.dataset.buyPlan === 'selected-premium'
+      ? $('shop-options').querySelector('[aria-pressed="true"]').dataset.offer
+      : button.dataset.buyPlan
+    openCheckout(key)
+  })
+}
+$('checkout-plan').addEventListener('change', renderCheckout)
+$('checkout-close').addEventListener('click', () => $('checkout-dialog').close())
+$('checkout-dialog').addEventListener('cancel', event => {
+  if ($('checkout-close').disabled) event.preventDefault()
+})
+$('checkout-form').addEventListener('submit', async event => {
+  event.preventDefault()
+  const button = $('checkout-continue')
+  if (button.disabled || button.hidden) return
+  const offer = $('checkout-plan').value
+  if (!token) {
+    sessionStorage.setItem('princess-checkout', offer)
+    $('checkout-dialog').close()
+    afterLogin = 'shop-view'
+    setAuthScreen(savedAccounts().length ? 'saved' : 'login')
+    return
+  }
+  if ($('checkout-payment').hidden) {
+    openCheckout(offer, true)
+    return
+  }
+  button.disabled = true
+  $('checkout-close').disabled = true
+  checkoutOrderId ??= crypto.randomUUID()
+  try {
+    const order = await request('/reports', { offer, orderId: checkoutOrderId,
+      email: $('checkout-email').value.trim(), acceptTerms: $('checkout-terms').checked })
+    $('checkout-title').textContent = 'Pedido pendiente de pago'
+    $('checkout-payment').hidden = true
+    $('checkout-email-field').hidden = true
+    $('checkout-email').disabled = true
+    $('checkout-terms-field').hidden = true
+    $('checkout-terms').disabled = true
+    button.hidden = true
+    status('checkout-status', 'Referencia ' + order.id + '. El administrador te contactará por correo con las instrucciones de pago.')
+  } catch (error) {
+    if (!token) {
+      sessionStorage.setItem('princess-checkout', offer)
+      $('checkout-dialog').close()
+    } else status('checkout-status', error.message, true)
+  } finally {
+    button.disabled = false
+    $('checkout-close').disabled = false
+  }
+})
 for (const tab of document.querySelectorAll('[data-account-tab]')) {
   tab.addEventListener('click', () => {
     for (const other of document.querySelectorAll('[data-account-tab]')) {
@@ -1744,13 +1838,8 @@ for (const reportButton of document.querySelectorAll('[data-report]')) {
   reportButton.addEventListener('click', () => {
     reportKind = reportButton.dataset.report
     $('report-title').textContent = reportNames[reportKind]
-    const duration = $('shop-duration').textContent.slice(2)
-    const messages = {
-      premium: 'Quiero consultar el plan de ' + duration + '.',
-      seller: 'Quiero solicitar el plan de vendedor por ' + $('seller-access-price').textContent + ' USD al mes con un cupo de 5 sockets.',
-      'seller-quota': 'Quiero cotizar cupo adicional para vender. Cantidad de sockets que quiero añadir: '
-    }
-    $('report-message').value = reportButton.hasAttribute('data-token-help') ? 'Necesito un token Premium nuevo para mi cuenta.' : messages[reportKind] ?? ''
+    $('report-message').value = reportButton.hasAttribute('data-token-help') ? 'Necesito un token Premium nuevo para mi cuenta.'
+      : reportKind === 'seller-quota' ? 'Quiero cotizar cupo adicional para vender. Cantidad de sockets que quiero añadir: ' : ''
     status('report-status')
     $('report-dialog').showModal()
     $('report-message').focus()

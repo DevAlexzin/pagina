@@ -9,6 +9,7 @@ import { createPublicAuth } from './public-auth.mjs'
 import { listCommands, prepareRuntime } from './runtime.mjs'
 import { socketPlan } from './socket-plan.mjs'
 import { openPremiumTokens } from './premium-tokens.mjs'
+import { catalog, formatPrice } from './public/catalog.js'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const data = resolve(process.env.DATA_DIR || join(root, 'data'))
@@ -529,16 +530,37 @@ async function api(req, res, path) {
     if (req.method === 'GET') return json(res, 200, (await readReports()).filter(report => admin || report.author === author))
     if (req.method === 'POST') {
       const body = await readBody(req)
-      const message = typeof body.message === 'string' ? body.message.trim() : ''
-      if (!message || message.length > 1000 || !['problem', 'suggestion', 'premium', 'personalized', 'seller', 'seller-quota'].includes(body.kind)) {
+      const offer = typeof body.offer === 'string' && Object.hasOwn(catalog, body.offer) ? catalog[body.offer] : null
+      if (body.offer !== undefined && (!offer || typeof body.orderId !== 'string' || !/^[a-f0-9-]{36}$/.test(body.orderId))) {
+        throw fault(400, 'Revisa el plan seleccionado y vuelve a intentar.')
+      }
+      if (offer && body.acceptTerms !== true) throw fault(400, 'Acepta los términos de compra para registrar tu pedido.')
+      const email = typeof body.email === 'string' ? body.email.trim() : ''
+      if (offer && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email))) {
+        throw fault(400, 'Escribe un correo válido para recibir las instrucciones de pago.')
+      }
+      const kind = offer?.kind ?? body.kind
+      const message = offer
+        ? `Pedido pendiente de pago · ${offer.name} · ${offer.period} · ${formatPrice(offer.cents)}. Correo de contacto: ${email}.`
+        : typeof body.message === 'string' ? body.message.trim() : ''
+      if (!message || message.length > 1000 || !['problem', 'suggestion', 'premium', 'personalized', 'seller', 'seller-quota'].includes(kind)) {
         throw fault(400, 'Escribe un mensaje válido de hasta 1000 caracteres.')
       }
       if (operations.has('reports')) throw fault(409, 'Ya hay un reporte en curso. Intenta de nuevo.')
       operations.add('reports')
       try {
         const reports = await readReports()
+        if (offer) {
+          const existing = reports.find(report => report.author === author && report.orderId === body.orderId)
+          if (existing) {
+            if (existing.offer !== body.offer) throw fault(409, 'Este pedido ya corresponde a otro plan.')
+            return json(res, 200, existing)
+          }
+        }
         if (reports.length >= 1000) throw fault(409, 'La bandeja de reportes está llena.')
-        const report = { id: randomUUID(), kind: body.kind, message, author, at: Date.now() }
+        const at = Date.now()
+        const report = { id: randomUUID(), kind, message, author, at,
+          ...(offer && { orderId: body.orderId, offer: body.offer, acceptedAt: at }) }
         if (reports.some(entry => entry.author === author && report.at - entry.at < 10_000)) {
           throw fault(429, 'Espera unos segundos antes de enviar otro reporte.')
         }
@@ -753,6 +775,7 @@ setInterval(enforceAccountAccess, 5000).unref()
 const assets = {
   '/': ['index.html', 'text/html'],
   '/app.js': ['app.js', 'text/javascript'],
+  '/catalog.js': ['catalog.js', 'text/javascript'],
   '/styles.css': ['styles.css', 'text/css'],
   '/countries.json': ['countries.json', 'application/json'],
   '/panel-icons.woff2': ['panel-icons.woff2', 'font/woff2'],
@@ -760,7 +783,10 @@ const assets = {
   '/princess-sticker.webp': ['princess-sticker.webp', 'image/webp'],
   '/princess-menu-sticker.webp': ['princess-menu-sticker.webp', 'image/webp'],
   '/princess.jpg': ['princess.jpg', 'image/jpeg'],
-  '/princess-avatar.png': ['princess-avatar.png', 'image/png']
+  '/princess-avatar.png': ['princess-avatar.png', 'image/png'],
+  '/producto-gratis.webp': ['producto-gratis.webp', 'image/webp'],
+  '/producto-premium.webp': ['producto-premium.webp', 'image/webp'],
+  '/producto-vendedor.webp': ['producto-vendedor.webp', 'image/webp']
 }
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')

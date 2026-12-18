@@ -551,6 +551,19 @@ body[data-panel-open] #session-name { display: none; }
 .plan-card h3 { font-size: 1.8rem; }
 .big-price { font-size: clamp(2.4rem, 5vw, 3.85rem); line-height: 1; letter-spacing: -.065em; font-weight: 850; }
 .plan-card > button { width: 100%; }
+.product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.product-card { display: flex; flex-direction: column; gap: .7rem; padding: 1.2rem; }
+.product-card img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; border: 1px solid var(--edge); border-radius: 1rem; }
+.product-card h3, .product-card p { margin: 0; }
+.product-card > button { margin-top: auto; }
+.product-price strong { font-size: 2rem; line-height: 1; color: var(--ink); }
+.product-alternatives { margin: 0; padding-inline-start: 1.1rem; color: var(--muted); }
+#politicas article a, #informacion-tienda article a, #preguntas p a { text-decoration: underline; overflow-wrap: anywhere; }
+.checkout-summary { padding: .85rem 1rem; background: var(--field); border: 1px solid var(--edge); border-radius: 1rem; }
+.checkout-summary div { display: flex; justify-content: space-between; gap: 1rem; }
+.checkout-summary div + div { padding-top: .55rem; }
+.checkout-summary dd { margin: 0; font-weight: 750; }
+.checkout-dialog .status { overflow-wrap: anywhere; }
 .tick-list { display: grid; gap: .7rem; list-style: none; padding: 0; margin-block: 1.55rem; }
 .tick-list li { display: flex; gap: .65rem; align-items: baseline; }
 .tick-list li::before { content: '✓'; display: inline-grid; flex: 0 0 auto; place-items: center; width: 1.28rem; height: 1.28rem; border-radius: 50%; background: var(--ink); color: var(--page); font-size: .8rem; }

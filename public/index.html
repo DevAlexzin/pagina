@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#10101a">
   <title>Panel Princess</title>
-  <link rel="stylesheet" href="/styles.css?v=18">
-  <script type="module" src="/app.js?v=20"></script>
+  <link rel="stylesheet" href="/styles.css?v=19">
+  <script type="module" src="/app.js?v=21"></script>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="/"><img class="brand-icon" src="/princess-avatar.png" alt=""><span>Princess <small>Sockets para WhatsApp</small></span></a>
     <nav class="public-nav" id="public-nav" aria-label="Portada">
-      <a href="#que-es">Qué es</a><a href="#como-funciona">Cómo funciona</a><a href="#planes">Planes</a><a href="#preguntas">Preguntas</a>
+      <a href="#que-es">Qué es</a><a href="#como-funciona">Cómo funciona</a><a href="#planes">Tienda</a><a href="#informacion-tienda">Contacto</a>
     </nav>
     <button class="round-action" id="community-shortcut" type="button" aria-label="Comunidad" hidden><i class="icon icon-chat" aria-hidden="true"></i></button>
     <button class="round-action" id="notifications" type="button" aria-label="Avisos" hidden><i class="icon icon-bell" aria-hidden="true"></i><span id="notice-count" hidden></span></button>
@@ -102,16 +102,43 @@
         </div>
       </section>
       <section id="planes" class="landing-section">
-        <span class="section-tag">♛ Planes</span><h2>Empieza gratis, mejora cuando quieras</h2><p>Elige el acceso que necesitas para tu socket Princess.</p>
-        <div class="plan-cards">
-          <article class="card plan-card"><span class="section-tag">Socket gratis</span><h3>Gratis</h3><strong class="big-price">$0</strong>
-            <ul class="tick-list"><li>Comandos básicos del socket</li><li>Hasta 10 descargas diarias</li><li>Stickers, juegos y herramientas</li></ul>
-            <button class="dashed-button" type="button" data-show-access>Ir al panel</button>
+        <h2>Tienda Princess</h2><p>Planes digitales para gestionar un socket de WhatsApp o vender tus propios diseños. Precios en dólares estadounidenses.</p>
+        <div class="plan-cards product-grid">
+          <article class="card plan-card product-card">
+            <img src="/producto-gratis.webp" alt="Vista del asistente de vinculación del socket Gratis" width="640" height="400" loading="lazy">
+            <h3>Socket Gratis</h3><p class="product-price"><strong>$0</strong> USD</p>
+            <p>Vincula tu número y usa stickers, juegos y herramientas básicas, con hasta 10 descargas por día.</p>
+            <button class="dashed-button" type="button" data-show-access>Empezar gratis</button>
           </article>
-          <article class="card plan-card premium-card"><span class="section-tag">♛ Socket Premium</span><h3>Premium</h3><strong class="big-price">$3.00</strong> <small>/ 1 mes</small>
-            <ul class="tick-list"><li>Sin cupo diario del plan gratis</li><li>Comandos Premium disponibles en Princess</li><li>Perfil completo y respuestas personalizadas</li></ul>
-            <button class="primary" type="button" data-show-access="shop">Ir a la tienda</button>
+          <article class="card plan-card product-card premium-card">
+            <img src="/producto-premium.webp" alt="Vista del editor de respuestas de un socket Premium" width="640" height="400" loading="lazy">
+            <h3>Socket Premium</h3><p class="product-price"><strong>$2.55</strong> USD / 1 mes</p>
+            <p>Activa un socket con comandos Premium y personaliza su perfil y respuestas. Incluye descargas sin el cupo diario de Gratis.</p>
+            <ul class="product-alternatives"><li>2 meses · $4.80 USD</li><li>1 año · $27.38 USD</li></ul>
+            <button class="primary" type="button" data-buy-plan="premium-month">Elegir Premium</button>
           </article>
+          <article class="card plan-card product-card">
+            <img src="/producto-vendedor.webp" alt="Vista de las entregas y la gestión de cupo del vendedor" width="640" height="400" loading="lazy">
+            <h3>Plan de vendedor</h3><p class="product-price"><strong>$10.07</strong> USD / mes</p>
+            <p>Vende sockets Premium con tus diseños. Incluye 5 entregas por mes, precios por cliente y gestión de entregas en el panel.</p>
+            <button class="primary" type="button" data-buy-plan="seller-month">Elegir plan de vendedor</button>
+          </article>
+        </div>
+      </section>
+      <section id="informacion-tienda" class="landing-section">
+        <h2>Información de la tienda</h2>
+        <div class="feature-grid two">
+          <article class="card"><h3>Princess</h3><p>Servicios digitales para WhatsApp · Perú</p><p>RUC 10608038758</p><a href="mailto:dvazques185@gmail.com">dvazques185@gmail.com</a></article>
+          <article class="card"><h3>Compra y entrega</h3><p>Elige un plan, revisa el total e inicia sesión para registrar el pedido. Recibirás las instrucciones de pago del administrador.</p><p>La entrega es digital e inmediata tras la confirmación del pago.</p></article>
+        </div>
+      </section>
+      <section id="politicas" class="landing-section">
+        <h2>Términos y políticas de compra</h2>
+        <div class="feature-grid two">
+          <article class="card" id="terminos-compra"><h3>Términos del servicio</h3><p>Princess entrega acceso digital. Premium se activa con un token para tu cuenta. El plan de vendedor habilita la entrega de sockets a clientes. Los precios y el periodo contratado se muestran antes de confirmar el pedido. Las renovaciones se coordinan con el administrador.</p><p>Cada conexión dura 30 días. Puedes volver a vincular el socket mientras tengas acceso al panel. Vincula solo números que controles o para los que tengas autorización. El uso de WhatsApp está sujeto a sus propias condiciones.</p></article>
+          <article class="card" id="reembolsos"><h3>Cancelaciones y devoluciones</h3><p>Puedes cancelar tu pedido antes de pagar. Para cancelar el acceso o pedir un reembolso, escribe a <a href="mailto:dvazques185@gmail.com">dvazques185@gmail.com</a> con tu usuario y la referencia del pedido. Si el servicio no cumple tus expectativas, puedes solicitar el reembolso. Conserva tu comprobante para localizar la compra.</p></article>
+          <article class="card" id="privacidad"><h3>Privacidad</h3><p>Usamos el nombre de usuario, la información del perfil y los datos de vinculación para administrar tu cuenta y entregar el servicio. Usamos el correo de tu pedido para enviarte instrucciones de pago y atender tu compra. Si usas Google o GitHub, guardamos un identificador del proveedor para reconocer tu cuenta. Cloudflare Turnstile protege el formulario de accesos automatizados.</p><p>Puedes solicitar acceso, corrección o eliminación de tus datos escribiendo al correo de soporte. Indica tu usuario y el trámite que quieres realizar.</p></article>
+          <article class="card" id="reclamaciones"><h3>Atención y reclamos</h3><p>Para consultas sobre tu compra o reclamos, escribe a <a href="mailto:dvazques185@gmail.com">dvazques185@gmail.com</a> con tu nombre, una forma de contacto, el plan contratado y el motivo de la solicitud. Evita incluir contraseñas o datos completos de tarjeta.</p></article>
         </div>
       </section>
       <section id="preguntas" class="landing-section faq">
@@ -119,7 +146,7 @@
         <details><summary>¿Necesito pagar para usar Princess?</summary><p>Puedes empezar con un socket gratuito. Premium amplía los comandos y elimina el cupo diario de descargas del plan gratis.</p></details>
         <details><summary>¿Qué número uso para el socket?</summary><p>Usa un número de WhatsApp que controles e incluye el código de país.</p></details>
         <details><summary>¿Cuánto dura el plan Premium?</summary><p>La tienda muestra las duraciones. El administrador puede confirmar las opciones de activación.</p></details>
-        <details><summary>¿Los pagos son reembolsables?</summary><p>Confirma las condiciones con soporte antes de contratar.</p></details>
+        <details><summary>¿Los pagos son reembolsables?</summary><p>Si el servicio no cumple tus expectativas, puedes solicitar un reembolso. <a href="#reembolsos">Ver cómo solicitarlo</a>.</p></details>
         <details><summary>¿WhatsApp puede bloquear mi número?</summary><p>WhatsApp aplica sus propias políticas a las cuentas y dispositivos vinculados.</p></details>
         <details><summary>¿Cómo pido ayuda?</summary><p>Usa el asistente de ayuda o entra a tu cuenta para enviar un reporte.</p></details>
       </section>
@@ -346,16 +373,16 @@
         <div class="card shop-layout">
           <div><span class="eyebrow">Plan Premium</span><h2>Token Premium</h2><p>Elige una duración para tu socket Princess.</p>
             <div class="shop-options" id="shop-options" aria-label="Duración de Premium">
-              <button type="button" data-price="2.55" data-base="3.00" data-duration-label="1 mes" data-discount="15" aria-pressed="true">1 mes <small>−15%</small><s>$3.00</s><strong>$2.55</strong></button>
-              <button type="button" data-price="4.80" data-base="6.00" data-duration-label="2 meses" data-discount="20" aria-pressed="false">2 meses <small>−20%</small><s>$6.00</s><strong>$4.80</strong></button>
-              <button type="button" data-price="27.38" data-base="36.50" data-duration-label="1 año" data-discount="25" aria-pressed="false">1 año <small>−25%</small><s>$36.50</s><strong>$27.38</strong></button>
+              <button type="button" data-offer="premium-month" data-price="2.55" data-base="3.00" data-duration-label="1 mes" data-discount="15" aria-pressed="true">1 mes <small>−15%</small><s>$3.00</s><strong>$2.55</strong></button>
+              <button type="button" data-offer="premium-two-months" data-price="4.80" data-base="6.00" data-duration-label="2 meses" data-discount="20" aria-pressed="false">2 meses <small>−20%</small><s>$6.00</s><strong>$4.80</strong></button>
+              <button type="button" data-offer="premium-year" data-price="27.38" data-base="36.50" data-duration-label="1 año" data-discount="25" aria-pressed="false">1 año <small>−25%</small><s>$36.50</s><strong>$27.38</strong></button>
             </div>
             <p class="shop-base"><s id="shop-old-price">$3.00</s> <span id="shop-discount">−15%</span></p>
             <strong class="big-price" id="shop-price">$2.55</strong> <span id="shop-duration">/ 1 mes</span>
           </div>
           <div><span class="eyebrow">Incluye</span><ul class="tick-list"><li>Acceso a los comandos Premium de Princess.</li><li>Sin el límite diario de descargas del plan Gratis.</li><li>Personalización del perfil y las respuestas del socket.</li></ul>
             <p class="shop-note">Acuerda el pago con el administrador. Al activar tu token, podrás personalizar tu socket desde <strong>Mis sockets</strong>.</p>
-            <button type="button" class="primary shop-action" data-report="premium">Solicitar Premium</button>
+            <button type="button" class="primary shop-action" data-buy-plan="selected-premium">Comprar Premium</button>
           </div>
         </div>
         <section class="card shop-layout section-card" aria-labelledby="custom-sales-title">
@@ -373,7 +400,7 @@
               <li>Define el precio de cada venta y revisa tus entregas.</li>
             </ul>
             <p class="shop-note">Coordina el pago y la renovación con el administrador. También puedes cotizar cupo adicional.</p>
-            <button type="button" class="primary shop-action" id="seller-access" data-report="seller" hidden>Solicitar acceso de vendedor</button>
+            <button type="button" class="primary shop-action" id="seller-access" data-buy-plan="seller-month" hidden>Comprar plan de vendedor</button>
             <button type="button" class="primary shop-action" id="seller-manage" hidden>Gestionar ventas</button>
             <button type="button" class="secondary shop-action" id="seller-extra" data-report="seller-quota" hidden>Comprar cupo adicional</button>
           </div>
@@ -602,9 +629,23 @@
     </div>
     <template id="terms-copy">
       <h2>Cuenta y vinculación</h2><p>Vincula únicamente números de WhatsApp que controlas o para los que tienes autorización. Protege tus credenciales y códigos.</p>
-      <h2>Planes</h2><p>El plan Gratis tiene un cupo diario de descargas. Premium se activa con un token para tu cuenta. Las solicitudes se tramitan con el administrador.</p>
+      <h2>Planes</h2><p>El plan Gratis tiene un cupo diario de descargas. Premium se activa con un token para tu cuenta. Las solicitudes se tramitan con el administrador. La entrega digital es inmediata tras la confirmación del pago.</p>
+      <h2>Cancelaciones y devoluciones</h2><p>Si el servicio no cumple tus expectativas, solicita un reembolso en <a href="mailto:dvazques185@gmail.com">dvazques185@gmail.com</a> con tu usuario y la referencia del pedido.</p>
       <h2>Comunidad</h2><p>Usa el chat y los tickets con respeto. Evita publicar datos personales o de acceso.</p>
     </template>
+    <dialog class="card auth-dialog checkout-dialog" id="checkout-dialog" aria-labelledby="checkout-title">
+      <form id="checkout-form">
+        <h2 id="checkout-title">Tu carrito</h2>
+        <p id="checkout-product"></p>
+        <div id="checkout-options"><label for="checkout-plan">Duración</label><select id="checkout-plan"></select></div>
+        <dl class="checkout-summary"><div><dt>Periodo</dt><dd id="checkout-period"></dd></div><div><dt>Total</dt><dd id="checkout-total" aria-live="polite"></dd></div></dl>
+        <p id="checkout-payment" hidden>El administrador te enviará las instrucciones de pago por correo. La activación es inmediata tras confirmar el pago.</p>
+        <div id="checkout-email-field" hidden><label for="checkout-email">Correo para el pedido</label><input id="checkout-email" type="email" maxlength="254" autocomplete="email" disabled></div>
+        <div id="checkout-terms-field" hidden><label class="checkbox-row"><input id="checkout-terms" type="checkbox" disabled> Acepto los términos de compra.</label><a href="/#terminos-compra" target="_blank" rel="noopener">Leer términos y políticas</a></div>
+        <p id="checkout-status" class="status" role="status"></p>
+        <div class="row-actions"><button type="button" class="secondary" id="checkout-close">Cerrar</button><button type="submit" class="primary" id="checkout-continue">Continuar al pago</button></div>
+      </form>
+    </dialog>
     <dialog class="card auth-dialog" id="sales-delivery" aria-labelledby="delivery-title">
       <h2 id="delivery-title">Preparar socket Premium</h2>
       <p id="delivery-name"></p>
@@ -676,7 +717,7 @@
       </div>
     </template>
   </main>
-  <footer class="site-footer"><span>© Princess · Sockets para WhatsApp</span><a href="#preguntas" data-public-footer>Preguntas frecuentes</a><button class="link-button" type="button" data-help>Ayuda</button></footer>
+  <footer class="site-footer"><span>© Princess · RUC 10608038758</span><a href="#planes" data-public-footer>Tienda</a><a href="#informacion-tienda" data-public-footer>Contacto</a><a href="#terminos-compra" data-public-footer>Términos</a><a href="#privacidad" data-public-footer>Privacidad</a><a href="#reembolsos" data-public-footer>Reembolsos</a><button class="link-button" type="button" data-help>Ayuda</button></footer>
   <nav id="bottom-nav" class="bottom-nav" aria-label="Navegación principal" hidden>
     <button type="button" data-view="active-view"><span class="icon icon-home" aria-hidden="true"></span>Inicio</button>
     <button type="button" data-view="bots-view"><span class="icon icon-stack" aria-hidden="true"></span>Sockets</button>
